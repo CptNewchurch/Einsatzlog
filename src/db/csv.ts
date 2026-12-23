@@ -1,3 +1,4 @@
+import { funktionsAbschnitte } from '../domain/funktion';
 import { ausgangName, ergebnisHinweis } from '../domain/ausgangMigration';
 import { stufeVon } from '../domain/alarmstufe';
 import { berechneDienstZeiten, dienstSaldo } from '../domain/zeiten';
@@ -116,7 +117,7 @@ export function erzeugeDiensteCsv(
     'Datum', 'Dienstart', 'Wache / Standort', 'Fahrzeug', 'Rolle',
     'Geplanter Beginn', 'Geplantes Ende', 'Dienstantritt', 'Dienstende',
     'Über-/Minusstunden (min)', 'Einsätze', 'Im Einsatz (min)', 'Rückfahrt (min)', 'Auf Wache (min)',
-    'Übungen', 'Übung (min)', 'Notiz',
+    'Übungen', 'Übung (min)', 'Notiz', 'Funktionswechsel',
   ];
   const zeilen = [...dienste]
     .sort((a, b) => a.beginn - b.beginn)
@@ -142,6 +143,10 @@ export function erzeugeDiensteCsv(
         uebungenDesDienstes.length || '',
         z.uebungMin > 0 ? z.uebungMin : '',
         d.notiz ?? '',
+        funktionsAbschnitte(d)
+          .slice(1)
+          .map((a) => `ab ${fmtZeit(a.von)} ${[name(a.fahrzeugId), name(a.rolleId)].filter(Boolean).join(' / ')}`)
+          .join(', '),
       ];
     });
   return csvText(kopf, zeilen);

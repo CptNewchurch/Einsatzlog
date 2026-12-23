@@ -134,7 +134,14 @@ describe('CSV', () => {
 
   it('hat die Spalten für Übungen vor der Notiz', () => {
     const kopf = erzeugeDiensteCsv([dienst], [], katalog, true).split('\r\n')[0].replace('﻿', '').split(';');
-    expect(kopf.slice(-3)).toEqual(['Übungen', 'Übung (min)', 'Notiz']);
+    expect(kopf.slice(-4)).toEqual(['Übungen', 'Übung (min)', 'Notiz', 'Funktionswechsel']);
+  });
+
+  it('nennt Funktionswechsel mit Uhrzeit, Fahrzeug und Rolle', () => {
+    const kat = new Map(katalog).set(91, { id: 91, typ: 'fahrzeug', name: 'HLF', aktiv: true }).set(92, { id: 92, typ: 'rolle', name: 'Angriffstrupp', aktiv: true });
+    const d: Dienst = { ...dienst, funktionswechsel: [{ ab: T('2026-11-14', 19, 30), fahrzeugId: 91, rolleId: 92 }] };
+    expect(erzeugeDiensteCsv([d], [], kat, true).trim().endsWith(';ab 19:30 HLF / Angriffstrupp')).toBe(true);
+    expect(erzeugeDiensteCsv([dienst], [], katalog, true).trim().endsWith(';')).toBe(true);
   });
 
   it('lässt bei Zusatzdiensten Plan und Saldo leer', () => {

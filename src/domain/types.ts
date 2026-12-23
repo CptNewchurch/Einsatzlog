@@ -189,6 +189,13 @@ export const BEWERTUNG_INFO: Record<AlarmBewertung, { kurz: string; lang: string
   niedrig: { kurz: 'Zu niedrig', lang: 'Zu niedrig alarmiert: Der Befund war dringlicher als das Stichwort.' },
 };
 
+/** Wechsel von Fahrzeug oder Rolle im laufenden Dienst. Beide Angaben gelten ab `ab`, auch die unveränderte. */
+export interface Funktionswechsel {
+  ab: number;
+  fahrzeugId?: number;
+  rolleId?: number;
+}
+
 /**
  * Ein Dienst mit geplanter (Soll) und tatsächlicher (Ist) Zeit.
  * Der Unterschied ergibt die Überstunden (Antritt früher, Ende später als geplant)
@@ -207,8 +214,11 @@ export interface Dienst {
   ende: number;
   /** Regeldienst: Wache (Liste „wache“). Zusatzdienst: Stadt/Organisation (Liste „standort“). */
   wacheId?: number;
+  /** Fahrzeug und Rolle zu Dienstbeginn. */
   fahrzeugId?: number;
   rolleId?: number;
+  /** Spätere Wechsel, zeitlich sortiert. */
+  funktionswechsel?: Funktionswechsel[];
   /**
    * Zusatzdienst, z. B. in einer anderen Stadt: eigene Maske ohne Vorbelegung, Soll = Ist.
    * Zusatzdienste zählen nicht zu den Über- und Minusstunden und lassen sich getrennt auswerten.

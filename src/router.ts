@@ -4,7 +4,7 @@ import { TYPEN, type KatalogTyp, type Typ } from './domain/types';
 export type Route =
   | { name: 'start' }
   | { name: 'dienstNeu'; zusatz?: boolean; uebung?: boolean }
-  | { name: 'dienstBearbeiten'; id: number; zeiten?: boolean }
+  | { name: 'dienstBearbeiten'; id: number; zeiten?: boolean; wechsel?: boolean }
   | { name: 'dienst'; id: number }
   | { name: 'einsatzNeu'; dienstId?: number; typ?: Typ }
   | { name: 'einsatz'; id: number }
@@ -59,7 +59,9 @@ export function parseRoute(hash: string): Route {
       if (id == null) break;
       if (teile.length === 2) return { name: 'dienst', id };
       if (teile.length === 3 && c === 'bearbeiten') {
-        return params.get('zeiten') === '1' ? { name: 'dienstBearbeiten', id, zeiten: true } : { name: 'dienstBearbeiten', id };
+        if (params.get('zeiten') === '1') return { name: 'dienstBearbeiten', id, zeiten: true };
+        if (params.get('wechsel') === '1') return { name: 'dienstBearbeiten', id, wechsel: true };
+        return { name: 'dienstBearbeiten', id };
       }
       break;
     }

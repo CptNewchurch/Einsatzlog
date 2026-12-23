@@ -11,6 +11,7 @@ describe('Routen für Dienste', () => {
   it('Dienst ansehen und bearbeiten', () => {
     expect(parseRoute('#/dienst/12')).toEqual({ name: 'dienst', id: 12 });
     expect(parseRoute('#/dienst/12/bearbeiten')).toEqual({ name: 'dienstBearbeiten', id: 12 });
+    expect(parseRoute('#/dienst/12/bearbeiten?wechsel=1')).toEqual({ name: 'dienstBearbeiten', id: 12, wechsel: true });
     expect(parseRoute('#/dienst/12/bearbeiten?zeiten=1')).toEqual({ name: 'dienstBearbeiten', id: 12, zeiten: true });
   });
 

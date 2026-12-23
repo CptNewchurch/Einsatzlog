@@ -1,3 +1,4 @@
+import { funktionZu, uebernimmFunktion } from '../domain/funktion';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loescheEinsatz, speichereEinsatz, verlaengereDienst } from '../db/speichern';
 import { aaoStufe, ALARMSTUFEN, istAlarmstufe, stufeKraefte, stufeText } from '../domain/alarmstufe';
@@ -122,6 +123,13 @@ function neuerEntwurf(dienst: Dienst): FormState {
     atemschutz: false,
     atemschutzMin: 20,
   };
+}
+
+/** Die Uhrzeit der Alarmierung als Zeitpunkt im Dienst oder bis 6 Stunden danach. */
+function alarmZeitpunkt(text: string, dienst: Dienst): number | null {
+  const p = parseUhrzeit(text);
+  if (!p) return null;
+  return uhrzeitImFenster(p.h, p.m, dienst.beginn, dienst.ende) ?? uhrzeitImFenster(p.h, p.m, dienst.ende, dienst.ende + 6 * STUNDE);
 }
 
 /** Setzt die Einsatzart samt Vorbelegung des Kräfteansatzes. */
@@ -372,12 +380,7 @@ function Formular({ bestehend, start, entwurfGeladen, onVerwerfen }: FormProps) 
 
   /* ---- Zeiten ---- */
   const alarmP = parseUhrzeit(f.alarm);
-  const alarmAuf = useMemo(() => {
-    if (!alarmP) return null;
-    const imDienst = uhrzeitImFenster(alarmP.h, alarmP.m, dienst.beginn, dienst.ende);
-    if (imDienst != null) return imDienst;
-    return uhrzeitImFenster(alarmP.h, alarmP.m, dienst.ende, dienst.ende + 6 * STUNDE);
-  }, [alarmP, dienst.beginn, dienst.ende]);
+  const alarmAuf = alarmZeitpunkt(f.alarm, dienst);
   const p1 = parseUhrzeit(f.status1);
   const p2 = parseUhrzeit(f.status2);
   const status1Ms = alarmAuf != null && p1 ? naechsteUhrzeit(p1.h, p1.m, alarmAuf, false) : null;
@@ -457,11 +460,30 @@ function Formular({ bestehend, start, entwurfGeladen, onVerwerfen }: FormProps) 
   };
 
   const wechsleDienst = (neuerDienst: Dienst) => {
-    const alt = dienst;
+    const alt = funktionZu(dienst, alarmAuf);
+    const neu = funktionZu(neuerDienst, alarmZeitpunkt(f.alarm, neuerDienst));
     set({
       dienstId: neuerDienst.id!,
-      fahrzeug: f.fahrzeug[0] === alt.fahrzeugId && neuerDienst.fahrzeugId != null ? [neuerDienst.fahrzeugId] : f.fahrzeug,
-      rolle: f.rolle[0] === alt.rolleId && neuerDienst.rolleId != null ? [neuerDienst.rolleId] : f.rolle,
+      fahrzeug: f.fahrzeug[0] === alt.fahrzeugId && neu.fahrzeugId != null ? [neu.fahrzeugId] : f.fahrzeug,
+      rolle: f.rolle[0] === alt.rolleId && neu.rolleId != null ? [neu.rolleId] : f.rolle,
+    });
+  };
+
+  /** Hat der Dienst Funktionswechsel, folgen Fahrzeug und Rolle der Alarmierung, solange du sie nicht selbst geändert hast. */
+  const setzeAlarm = (alarm: string) => {
+    if (!dienst.funktionswechsel?.length) {
+      set({ alarm });
+      return;
+    }
+    const neu = uebernimmFunktion(
+      { fahrzeugId: f.fahrzeug[0], rolleId: f.rolle[0] },
+      funktionZu(dienst, alarmAuf),
+      funktionZu(dienst, alarmZeitpunkt(alarm, dienst)),
+    );
+    set({
+      alarm,
+      fahrzeug: neu.fahrzeugId === f.fahrzeug[0] ? f.fahrzeug : neu.fahrzeugId != null ? [neu.fahrzeugId] : [],
+      rolle: neu.rolleId === f.rolle[0] ? f.rolle : neu.rolleId != null ? [neu.rolleId] : [],
     });
   };
 
@@ -668,10 +690,10 @@ function Formular({ bestehend, start, entwurfGeladen, onVerwerfen }: FormProps) 
         <ZeitFeld
           label="Alarmierung"
           wert={f.alarm}
-          onChange={(alarm) => set({ alarm })}
+          onChange={setzeAlarm}
           fehler={zeigeZeit('alarm')}
           hinweis={alarmAuf != null ? fmtDatumZeit(alarmAuf) : undefined}
-          rechts={<SchnellZeiten label="Alarmierung jetzt" basis={null} minuten={[]} aktivMs={null} jetzt onWahl={(alarm) => set({ alarm })} />}
+          rechts={<SchnellZeiten label="Alarmierung jetzt" basis={null} minuten={[]} aktivMs={null} jetzt onWahl={setzeAlarm} />}
         />
 
         <ZeitFeld

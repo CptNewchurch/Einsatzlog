@@ -5,6 +5,7 @@ Persönliche Einsatzdokumentation für Notfallsanitäter und Feuerwehr: Dienste 
 ## Was sie kann
 
 - **Dienste** mit Soll- und Ist-Zeiten (z. B. 07:30–07:30), automatisch berechneten Über- und Minusstunden und Wachen. Dazu **Zusatzdienste** (anderer Ort, kein Plan) und reine **Übungsdienste** (z. B. Übungsabend oder Lehrgangstag).
+- **Funktionswechsel** im Dienst: ab welcher Uhrzeit du auf einem anderen Fahrzeug oder in einer anderen Rolle warst, beliebig oft. Neue Einsätze übernehmen die Funktion, die zur Alarmierung galt; schon erfasste lassen sich beim Speichern mit anpassen.
 - **Einsätze** in Sekunden erfassen, Details sind optional und auch nach dem Dienst nachtragbar.
   - Alarmstichwort wie in der Praxis: Rettungsdienst `R`/`N` mit Fachrichtung und Kräfteansatz (z. B. R1N1), Feuerwehr `F`/`H`/`ABC` mit Kategorie, MIG, **Alarmstufe** (0–6, Vorschlag aus der AAO, bei Nachalarmierung die höchste Stufe) und Atemschutz. Die Stichworte der Feuerwehr sind nach der AAO der Berufsfeuerwehr Bergisch Gladbach (V 5.2) vorbelegt und lassen sich unter **Mehr → Listen pflegen** anpassen.
   - Zeiten: Alarm, Status 1, Status 2. Daraus folgen Einsatzdauer, Rückfahrt und Wachzeit. Fehlt Status 2, weil du aus Status 1 heraus zum nächsten Einsatz alarmiert wurdest, markierst du das („Danach aus Status 1 alarmiert“): Die Zeit bis dahin zählt als Rückfahrt, und der fehlende Status 2 gilt nicht als Lücke.

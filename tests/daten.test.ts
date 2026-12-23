@@ -367,6 +367,21 @@ describe('Sicherung', () => {
     expect((await db.einsaetze.get(b))?.ausgang).toBe('verweigerung');
   });
 
+  it('Funktionswechsel: speichert Dienst samt angepassten Einsätzen, Sicherung erhält sie und lehnt falsche Werte ab', async () => {
+    const { dienstId } = await beispielDaten();
+    const dienst = (await db.dienste.get(dienstId))!;
+    const e = (await db.einsaetze.where('dienstId').equals(dienstId).first())!;
+    await speichereDienst({ ...dienst, funktionswechsel: [{ ab: dienst.beginn + 3_600_000, fahrzeugId: 77 }] }, [{ ...e, fahrzeugId: 77 }]);
+    expect((await db.einsaetze.get(e.id!))?.fahrzeugId).toBe(77);
+    const vorher = await erzeugeBackup(1_700_000_000_000);
+    await loescheAlleDaten();
+    await stelleWiederHer(leseBackupText(JSON.stringify(vorher)));
+    expect((await db.dienste.get(dienstId))?.funktionswechsel).toEqual([{ ab: dienst.beginn + 3_600_000, fahrzeugId: 77 }]);
+    const kaputt = JSON.parse(JSON.stringify(vorher));
+    kaputt.daten.dienste.find((d: { id: number }) => d.id === dienstId).funktionswechsel = [{ ab: 'x' }];
+    expect(() => pruefeBackup(kaputt)).toThrow(/Dienst Nr\. \d+ in der Sicherung ist ungültig/);
+  });
+
   it('Hin- und Rückweg erhält „Danach aus Status 1 alarmiert“, und ein falscher Wert wird abgelehnt', async () => {
     const { dienstId, chir } = await beispielDaten();
     const basis = { dienstId, typ: 'R' as const, kategorieId: chir.id!, kraefteRtw: 1, kraefteNef: 0 };

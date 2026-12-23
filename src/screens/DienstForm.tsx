@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { angepassteEinsaetze, pruefeWechsel } from '../domain/funktion';
 import { loescheDienst, speichereDienst, speichereUebung } from '../db/speichern';
 import { berechneDienstEingabe, dienstArt, sollDauerStunden, sollText, type DienstArt } from '../domain/dienst';
 import {
@@ -18,7 +19,7 @@ import { DIENSTART_NAME, type Dienst, type Dienstart } from '../domain/types';
 import { dienstSaldo } from '../domain/zeiten';
 import { navigate, zurueck } from '../router';
 import { dienstTitel, useDaten } from '../state/daten';
-import { Abschnitt, Aufklappen, Chip, ChipReihe, Feld, Knopf, Leer, Meldung, Segment, Stepper, TextFeld, ZeitFeld } from '../ui/controls';
+import { Abschnitt, Aufklappen, Chip, ChipReihe, Feld, Knopf, Leer, Meldung, Segment, Stepper, TextFeld, Toggle, ZeitFeld } from '../ui/controls';
 import { KatalogAuswahl } from '../ui/katalogwahl';
 import { ohneLeere, useKatalogListe } from '../ui/katalogListen';
 import { Bestaetigung, useToast } from '../ui/overlays';
@@ -29,6 +30,8 @@ interface Props {
   id?: number;
   /** Klappt die Über- und Minusstunden direkt auf. */
   zeitenOffen?: boolean;
+  /** Öffnet das Formular gleich mit einem neuen, leeren Funktionswechsel. */
+  neuerWechsel?: boolean;
   /** Neuer Zusatzdienst (bei bestehendem Dienst gilt dessen Art). */
   zusatz?: boolean;
   /** Neuer reiner Übungsdienst (bei bestehendem Dienst gilt dessen Art). */
@@ -40,7 +43,7 @@ function vorschlagDatum(jetzt: Date): string {
   return datumVorTagen(jetzt.getTime(), jetzt.getHours() < 12 ? 1 : 0);
 }
 
-export function DienstForm({ id, zusatz: zusatzNeu, uebung: uebungNeu, zeitenOffen }: Props) {
+export function DienstForm({ id, zusatz: zusatzNeu, uebung: uebungNeu, zeitenOffen, neuerWechsel }: Props) {
   const daten = useDaten();
   const { dienstMap, einst } = daten;
   const bestehend = id != null ? dienstMap.get(id) : undefined;
@@ -59,8 +62,17 @@ export function DienstForm({ id, zusatz: zusatzNeu, uebung: uebungNeu, zeitenOff
       uebungsdienst={bestehend ? !!bestehend.uebungsdienst : !!uebungNeu}
       regelBeginn={einst.regelBeginn}
       zeitenOffen={!!zeitenOffen}
+      neuerWechsel={!!neuerWechsel}
     />
   );
+}
+
+/** Ein Funktionswechsel im Formular; `key` hält die Zeile beim Entfernen anderer stabil. */
+interface WechselZeile {
+  key: number;
+  ab: string;
+  fahrzeug: number[];
+  rolle: number[];
 }
 
 interface FormProps {
@@ -69,9 +81,10 @@ interface FormProps {
   uebungsdienst: boolean;
   regelBeginn: string;
   zeitenOffen: boolean;
+  neuerWechsel: boolean;
 }
 
-function Formular({ bestehend, zusatz, uebungsdienst, regelBeginn, zeitenOffen }: FormProps) {
+function Formular({ bestehend, zusatz, uebungsdienst, regelBeginn, zeitenOffen, neuerWechsel }: FormProps) {
   const daten = useDaten();
   const toast = useToast();
   const { einst } = daten;
@@ -135,6 +148,22 @@ function Formular({ bestehend, zusatz, uebungsdienst, regelBeginn, zeitenOffen }
   const [wache, setWache] = useState<number[]>(start.wache);
   const [fahrzeug, setFahrzeug] = useState<number[]>(start.fahrzeug);
   const [rolle, setRolle] = useState<number[]>(start.rolle);
+  const [wechsel, setWechsel] = useState<WechselZeile[]>(() => {
+    const liste = (bestehend?.funktionswechsel ?? []).map((w, key): WechselZeile => ({
+      key,
+      ab: fmtZeit(w.ab),
+      fahrzeug: w.fahrzeugId != null ? [w.fahrzeugId] : [],
+      rolle: w.rolleId != null ? [w.rolleId] : [],
+    }));
+    if (!neuerWechsel || uebungsdienst) return liste;
+    const letzter = liste[liste.length - 1] ?? start;
+    return [...liste, { key: liste.length, ab: '', fahrzeug: letzter.fahrzeug, rolle: letzter.rolle }];
+  });
+  const [einsaetzeAnpassen, setEinsaetzeAnpassen] = useState(true);
+  const wechselEnde = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (neuerWechsel) wechselEnde.current?.scrollIntoView({ block: 'center' });
+  }, [neuerWechsel]);
   const [notiz, setNotiz] = useState(start.notiz);
   /** Nur beim Anlegen eines Übungsdienstes: Art und Thema der ersten Übung, die den ganzen Dienst füllt. */
   const [uebungArt, setUebungArt] = useState<number[]>([]);
@@ -199,7 +228,32 @@ function Formular({ bestehend, zusatz, uebungsdienst, regelBeginn, zeitenOffen }
   }
   const zeigeFehler = (f: keyof typeof fehler) => (versucht || (f !== 'datum' && !!{ beginnUhr, endeUhr, dauer: '', istBeginn, istEnde }[f as 'beginnUhr']) ? fehler[f] : undefined);
 
+  const wechselPruefung = zeiten
+    ? pruefeWechsel(
+        wechsel.map((w) => ({ ab: w.ab, fahrzeugId: w.fahrzeug[0], rolleId: w.rolle[0] })),
+        { beginn: zeiten.beginn, ende: zeiten.ende, fahrzeugId: fahrzeug[0], rolleId: rolle[0] },
+      )
+    : [];
+  const wechselOk = wechselPruefung.every((r) => !r.zeitFehler && !r.funktionFehler);
+  const funktionswechsel = wechsel
+    .flatMap((w, i) => {
+      const ab = wechselPruefung[i]?.ab;
+      return ab != null ? [ohneLeere({ ab, fahrzeugId: w.fahrzeug[0], rolleId: w.rolle[0] })] : [];
+    })
+    .sort((a, b) => a.ab - b.ab);
+  const angepasst =
+    bestehend && zeiten && wechselOk
+      ? angepassteEinsaetze(bestehend, { ...zeiten, fahrzeugId: fahrzeug[0], rolleId: rolle[0], funktionswechsel }, einsaetze)
+      : [];
+
   /* ---- Aktionen ---- */
+  const aendereWechsel = (key: number, patch: Partial<WechselZeile>) => setWechsel((l) => l.map((w) => (w.key === key ? { ...w, ...patch } : w)));
+  const neuerWechselZeile = () =>
+    setWechsel((l) => {
+      const letzter = l[l.length - 1] ?? { fahrzeug, rolle };
+      return [...l, { key: Math.max(-1, ...l.map((w) => w.key)) + 1, ab: '', fahrzeug: letzter.fahrzeug, rolle: letzter.rolle }];
+    });
+
   const jetzt = () => {
     setDatum(datumVorTagen(Date.now(), 0));
     setBeginnUhr(fmtZeit(Date.now()));
@@ -228,6 +282,10 @@ function Formular({ bestehend, zusatz, uebungsdienst, regelBeginn, zeitenOffen }
     setVersucht(true);
     if (!zeiten || Object.keys(fehler).length > 0) return;
     if (ausserhalb.length > 0 || uebungenAusserhalb.length > 0) return;
+    if (!wechselOk) {
+      toast.zeige('Prüfe die Angaben zum Funktionswechsel.');
+      return;
+    }
     setSpeichert(true);
     try {
       const dienst: Dienst = ohneLeere({
@@ -239,11 +297,12 @@ function Formular({ bestehend, zusatz, uebungsdienst, regelBeginn, zeitenOffen }
         wacheId: wache[0],
         fahrzeugId: fahrzeug[0],
         rolleId: rolle[0],
+        funktionswechsel: funktionswechsel.length > 0 ? funktionswechsel : undefined,
         zusatzdienst: zusatz ? true : undefined,
         uebungsdienst: uebungsdienst ? true : undefined,
         notiz: notiz.trim() || undefined,
       });
-      const neueId = await speichereDienst(dienst);
+      const neueId = await speichereDienst(dienst, einsaetzeAnpassen ? angepasst : []);
       // Die gewählte Übungsart wird zur ersten Übung, die den ganzen Dienst füllt; weitere lassen sich im Dienst ergänzen.
       if (uebungsdienst && neu && uebungArt[0] != null) {
         await speichereUebung(
@@ -501,6 +560,66 @@ function Formular({ bestehend, zusatz, uebungsdienst, regelBeginn, zeitenOffen }
           hinweis="Keine Patientendaten und keine Namen."
         />
       </Abschnitt>
+
+      {!uebungsdienst && (
+        <Abschnitt titel="Funktionswechsel">
+          {wechsel.length === 0 && <p className="hinweis">Hast du im Dienst Fahrzeug oder Rolle gewechselt? Oben steht, womit du begonnen hast.</p>}
+          {wechsel.map((w, i) => {
+            const r = wechselPruefung[i];
+            const name = wechsel.length > 1 ? `Wechsel ${i + 1}` : 'Wechsel';
+            return (
+              <section key={w.key} className="karte" aria-label={name}>
+                <ZeitFeld
+                  label={`${name} um`}
+                  wert={w.ab}
+                  onChange={(ab) => aendereWechsel(w.key, { ab })}
+                  fehler={versucht || w.ab.length === 5 ? r?.zeitFehler : undefined}
+                  hinweis={r?.ab != null ? `Ab ${fmtDatumZeit(r.ab)}` : undefined}
+                  rechts={
+                    <ChipReihe label="Zeitpunkt des Wechsels">
+                      <Chip klein gestrichelt onClick={() => aendereWechsel(w.key, { ab: fmtZeit(Date.now()) })}>Jetzt</Chip>
+                    </ChipReihe>
+                  }
+                />
+                <KatalogAuswahl
+                  label="Neues Fahrzeug"
+                  katalogTyp="fahrzeug"
+                  vorschlaege={fahrzeuge.vorschlaege}
+                  alle={fahrzeuge.alle}
+                  ausgewaehlt={w.fahrzeug}
+                  onChange={(ids) => aendereWechsel(w.key, { fahrzeug: ids })}
+                  nutzung={fahrzeuge.zaehler}
+                  namenAusgewaehlt={fahrzeuge.namen}
+                />
+                <KatalogAuswahl
+                  label={zusatz ? 'Neue Funktion' : 'Neue Rolle'}
+                  katalogTyp="rolle"
+                  vorschlaege={rollen.vorschlaege}
+                  alle={rollen.alle}
+                  ausgewaehlt={w.rolle}
+                  onChange={(ids) => aendereWechsel(w.key, { rolle: ids })}
+                  nutzung={rollen.zaehler}
+                  namenAusgewaehlt={rollen.namen}
+                  fehler={versucht ? r?.funktionFehler : undefined}
+                />
+                <Knopf variante="text" onClick={() => setWechsel((l) => l.filter((x) => x.key !== w.key))}>
+                  Wechsel entfernen
+                </Knopf>
+              </section>
+            );
+          })}
+          <div ref={wechselEnde} />
+          <Knopf onClick={neuerWechselZeile}>{wechsel.length === 0 ? 'Funktionswechsel eintragen' : 'Weiterer Wechsel'}</Knopf>
+          {angepasst.length > 0 && (
+            <Toggle
+              an={einsaetzeAnpassen}
+              onChange={setEinsaetzeAnpassen}
+              label={angepasst.length === 1 ? 'Einen erfassten Einsatz anpassen' : `${angepasst.length} erfasste Einsätze anpassen`}
+              hinweis="Fahrzeug und Rolle folgen der Funktion zur Alarmierung. Was du im Einsatz selbst abweichend eingetragen hast, bleibt."
+            />
+          )}
+        </Abschnitt>
+      )}
 
       {ueberschneidung && (
         <Meldung art="warnung">

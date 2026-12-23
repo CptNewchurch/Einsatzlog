@@ -3,12 +3,16 @@ import { sorgeFuerStartlisten } from './seed';
 import { speichereEinstellungen } from './einstellungen';
 import { hatPlan, type Dienst, type Einsatz, type Uebung } from '../domain/types';
 
-export async function speichereDienst(eingabe: Dienst): Promise<number> {
+/** Speichert einen Dienst; `einsaetze` sind Einsätze daraus, die sich dadurch mitändern (Funktionswechsel). */
+export async function speichereDienst(eingabe: Dienst, einsaetze: readonly Einsatz[] = []): Promise<number> {
   // Zusatz- und Übungsdienste haben keinen Plan: Soll = Ist, und sie prägen keine Vorbelegung für Regeldienste.
   const dienst: Dienst = hatPlan(eingabe)
     ? eingabe
     : { ...eingabe, sollBeginn: eingabe.beginn, sollEnde: eingabe.ende };
-  const id = await db.dienste.put(dienst);
+  const id = await db.transaction('rw', db.dienste, db.einsaetze, async () => {
+    if (einsaetze.length > 0) await db.einsaetze.bulkPut([...einsaetze]);
+    return db.dienste.put(dienst);
+  });
   await speichereEinstellungen({
     letzterDienstId: id,
     ...(hatPlan(dienst)

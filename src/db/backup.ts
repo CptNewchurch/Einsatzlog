@@ -93,7 +93,13 @@ export function pruefeBackup(roh: unknown): BackupDatei {
       istZahl(d.ende) &&
       d.ende > d.beginn &&
       (d.sollBeginn == null || istZahl(d.sollBeginn)) &&
-      (d.sollEnde == null || istZahl(d.sollEnde));
+      (d.sollEnde == null || istZahl(d.sollEnde)) &&
+      // Neu in 1.8.0; ältere Sicherungen haben das Feld nicht.
+      (d.funktionswechsel == null ||
+        (Array.isArray(d.funktionswechsel) &&
+          d.funktionswechsel.every(
+            (w) => istObjekt(w) && istZahl(w.ab) && (w.fahrzeugId == null || istZahl(w.fahrzeugId)) && (w.rolleId == null || istZahl(w.rolleId)),
+          )));
     if (!gueltig) throw new BackupFehler(`Dienst Nr. ${i + 1} in der Sicherung ist ungültig.`);
     const dienst = d as unknown as Dienst;
     const sollBeginn = dienst.sollBeginn ?? dienst.beginn;

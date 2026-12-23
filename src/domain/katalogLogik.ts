@@ -40,11 +40,11 @@ export function nutzung(
       einsaetze.forEach((e) => new Set((e.nachforderungen ?? []).map((x) => x.ressourceId)).forEach(plus));
       break;
     case 'fahrzeug':
-      dienste.forEach((d) => plus(d.fahrzeugId));
+      dienste.forEach((d) => new Set([d.fahrzeugId, ...(d.funktionswechsel ?? []).map((w) => w.fahrzeugId)]).forEach(plus));
       einsaetze.forEach((e) => plus(e.fahrzeugId));
       break;
     case 'rolle':
-      dienste.forEach((d) => plus(d.rolleId));
+      dienste.forEach((d) => new Set([d.rolleId, ...(d.funktionswechsel ?? []).map((w) => w.rolleId)]).forEach(plus));
       einsaetze.forEach((e) => plus(e.rolleId));
       break;
     case 'wache':

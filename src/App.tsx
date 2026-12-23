@@ -51,7 +51,7 @@ function Bildschirm({ route }: { route: Route }) {
     case 'dienstNeu':
       return <DienstForm zusatz={route.zusatz} uebung={route.uebung} />;
     case 'dienstBearbeiten':
-      return <DienstForm id={route.id} zeitenOffen={route.zeiten} />;
+      return <DienstForm id={route.id} zeitenOffen={route.zeiten} neuerWechsel={route.wechsel} />;
     case 'dienst':
       return <DienstDetail id={route.id} />;
     case 'einsatzNeu':

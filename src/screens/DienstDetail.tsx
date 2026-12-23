@@ -1,3 +1,4 @@
+import { funktionsAbschnitte } from '../domain/funktion';
 import { dienstSaldo, berechneDienstZeiten } from '../domain/zeiten';
 import { sollText, weichtAb } from '../domain/dienst';
 import { fmtDauer, fmtSaldo, fmtZeit, minutenZwischen } from '../domain/time';
@@ -47,10 +48,20 @@ export function DienstDetail({ id }: { id: number }) {
     einsaetze.filter((e) => Math.max(e.status1, e.status2 ?? 0) > dienst.ende).length +
     uebungen.filter((u) => u.ende > dienst.ende).length;
 
+  const abschnitte = funktionsAbschnitte(dienst);
+  const gewechselt = abschnitte.length > 1;
   const angaben: [string, string][] = [
     [uebungsdienst ? 'Ort / Organisation' : dienst.zusatzdienst ? 'Stadt / Organisation' : 'Wache', katalogName(daten, dienst.wacheId)],
-    ['Fahrzeug', katalogName(daten, dienst.fahrzeugId)],
-    [dienst.zusatzdienst ? 'Funktion' : 'Rolle', katalogName(daten, dienst.rolleId)],
+    // Mit Funktionswechsel steht je Abschnitt eine Zeile mit Zeitraum, Fahrzeug und Rolle.
+    ...(gewechselt
+      ? abschnitte.map((a): [string, string] => [
+          `${fmtZeit(a.von)}–${fmtZeit(a.bis)}`,
+          [katalogName(daten, a.fahrzeugId), katalogName(daten, a.rolleId)].filter(Boolean).join(' · ') || 'Ohne Angabe',
+        ])
+      : ([
+          ['Fahrzeug', katalogName(daten, dienst.fahrzeugId)],
+          [dienst.zusatzdienst ? 'Funktion' : 'Rolle', katalogName(daten, dienst.rolleId)],
+        ] as [string, string][])),
   ];
   const sichtbar = angaben.filter(([, w]) => w);
 
@@ -116,6 +127,11 @@ export function DienstDetail({ id }: { id: number }) {
           </dl>
         )}
         {dienst.notiz && <p className="karte__notiz">{dienst.notiz}</p>}
+        {!uebungsdienst && (
+          <Knopf variante="text" onClick={() => navigate(`/dienst/${id}/bearbeiten?wechsel=1`)}>
+            Funktionswechsel eintragen
+          </Knopf>
+        )}
         {plan && (
           <Knopf variante="text" onClick={() => navigate(`/dienst/${id}/bearbeiten?zeiten=1`)}>
             {weichtAb(dienst) ? 'Zeiten ändern' : 'Früher abgelöst oder länger geblieben?'}
