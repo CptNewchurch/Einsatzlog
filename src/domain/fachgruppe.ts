@@ -79,3 +79,15 @@ export function vergleicheFach(
   if (a.length === 0 || b.length === 0) return { status: 'offen', quelle, diagnose };
   return { status: a.some((g) => b.includes(g)) ? 'passt' : 'abweichung', quelle, diagnose };
 }
+
+/** Hält fest, was genau geprüft wurde: Ändern sich Meldebild, Diagnose oder das Ergebnis des Vergleichs, passt er nicht mehr. */
+export const pruefSchluessel = (v: FachVergleich): string => `${v.status}:${v.quelle.id}>${v.diagnose.id}`;
+
+/** „Abweichung prüfen“: Alarmierung und Befund weichen ab oder lassen sich ohne Fachgruppe nicht vergleichen, und du hast es noch nicht bestätigt. */
+export function abweichungZuPruefen(
+  e: Pick<Einsatz, 'typ' | 'kategorieId' | 'diagnoseId' | 'leitstelleDiagnoseId' | 'alarmBewertung' | 'abweichungGeprueft'>,
+  katalog: ReadonlyMap<number, KatalogEintrag>,
+): boolean {
+  const v = vergleicheFach(e, katalog);
+  return v != null && v.status !== 'passt' && e.abweichungGeprueft !== pruefSchluessel(v);
+}

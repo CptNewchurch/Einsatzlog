@@ -1,6 +1,6 @@
 import { bewertungVon, NACA_GRUPPEN, NACA_INFO, NACA_LEICHT_MAX, NACA_NOTARZT_AB, nacaGruppe, type NacaGruppe } from './triage';
 import { ergebnisHinweis } from './ausgangMigration';
-import { vergleicheFach } from './fachgruppe';
+import { abweichungZuPruefen, vergleicheFach } from './fachgruppe';
 import { stichwortText } from './stichwort';
 import { AUSGAENGE_RD, bereichVon, BEWERTUNGEN, type AlarmBewertung, type Ausgang, type AusgangAlt, type Einsatz, type KatalogEintrag } from './types';
 
@@ -60,6 +60,8 @@ export interface TriageStatistik {
   /** Davon: Alarmierung und Befund haben keine Fachgruppe gemeinsam. */
   abweichend: number;
   abweichungen: Abweichung[];
+  /** Einsätze mit der Markierung „Abweichung prüfen“. */
+  abweichungPruefen: number;
 }
 
 /**
@@ -113,6 +115,7 @@ export function berechneTriage(einsaetze: readonly Einsatz[], katalog: ReadonlyM
   let vergleichbar = 0;
   let abweichend = 0;
   let ohneFachgruppe = 0;
+  let abweichungPruefen = 0;
 
   einsaetze.forEach((e) => {
     if (bereichVon(e.typ) === 'FW') {
@@ -149,6 +152,7 @@ export function berechneTriage(einsaetze: readonly Einsatz[], katalog: ReadonlyM
     const b = bewertungVon(e);
     if (b) bewertung[b] += 1;
 
+    if (abweichungZuPruefen(e, katalog)) abweichungPruefen += 1;
     const v = vergleicheFach(e, katalog);
     if (v?.status === 'offen') ohneFachgruppe += 1;
     else if (v) {
@@ -195,6 +199,7 @@ export function berechneTriage(einsaetze: readonly Einsatz[], katalog: ReadonlyM
     bewertet: BEWERTUNGEN.reduce((summe, b) => summe + bewertung[b], 0),
     vergleichbar,
     ohneFachgruppe,
+    abweichungPruefen,
     abweichend,
     abweichungen: [...paare.values()].sort((x, y) => y.n - x.n || x.leitstelle.localeCompare(y.leitstelle, 'de')),
   };

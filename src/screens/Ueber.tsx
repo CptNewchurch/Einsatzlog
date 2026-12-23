@@ -60,7 +60,7 @@ export function Ueber() {
 
       <Abschnitt titel="Alarmierung und Befund">
         <p className="text">
-          Meldebild („Fahrradsturz“) und Verdachtsdiagnose („Kopfplatzwunde“) gehören zu Fachgruppen wie Trauma oder Internistisch. Haben beide eine Gruppe gemeinsam, passt der Befund zur Alarmierung. Ohne Meldebild zählt die Gruppe des Stichworts. Bewertest du die Alarmierung selbst als „Passend“, gilt das. Die Gruppen schlägt die App nach dem Namen vor, du änderst sie unter Mehr → Listen pflegen. Ob zu hoch oder zu niedrig alarmiert wurde, ist davon unabhängig.
+          Meldebild („Fahrradsturz“) und Verdachtsdiagnose („Kopfplatzwunde“) gehören zu Fachgruppen wie Trauma oder Internistisch. Haben beide eine Gruppe gemeinsam, passt der Befund zur Alarmierung. Ohne Meldebild zählt die Gruppe des Stichworts. Bewertest du die Alarmierung selbst als „Passend“, gilt das. Die Gruppen schlägt die App nach dem Namen vor, du änderst sie unter Mehr → Listen pflegen. Ob zu hoch oder zu niedrig alarmiert wurde, ist davon unabhängig. Weichen beide ab oder fehlt eine Gruppe, trägt der Einsatz die Markierung „Abweichung prüfen“, bis du ihn korrigierst oder im Einsatz unter „Alarmierung bewerten“ als geprüft bestätigst.
         </p>
       </Abschnitt>
 

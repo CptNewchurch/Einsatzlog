@@ -343,6 +343,8 @@ export interface Einsatz {
   /** Meldebild laut Leitstelle, z. B. „Fahrradsturz“ (Liste „meldebild“; bis 1.8.0 aus der Liste „diagnose“). */
   leitstelleDiagnoseId?: number;
   alarmBewertung?: AlarmBewertung;
+  /** Geprüfte Abweichung zwischen Alarmierung und Befund (`pruefSchluessel`); ändern sich die Angaben, ist sie wieder offen. */
+  abweichungGeprueft?: string;
   massnahmen?: MassnahmeEintrag[];
   atemschutz?: boolean;
   atemschutzMin?: number;

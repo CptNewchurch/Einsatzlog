@@ -15,7 +15,7 @@ import { NACA_INFO, type BewertungsVorschlag } from '../domain/triage';
 import { aendereKatalogEintrag } from '../db/katalog';
 import { fachVon, type FachVergleich } from '../domain/fachgruppe';
 import { useDaten } from '../state/daten';
-import { Chip, ChipReihe, Feld, Knopf, Meldung } from '../ui/controls';
+import { Chip, ChipReihe, Feld, Knopf, Meldung, Toggle } from '../ui/controls';
 import { KatalogAuswahl } from '../ui/katalogwahl';
 import type { KatalogListe } from '../ui/katalogListen';
 import { useToast } from '../ui/overlays';
@@ -114,10 +114,12 @@ interface AlarmierungProps {
   vergleich: FachVergleich | null;
   /** Alarmstichwort, z. B. „R-VU“. */
   stichwort: string;
+  geprueft: boolean;
+  onGeprueft: (an: boolean) => void;
 }
 
 /** Eigene Einschätzung der Alarmierung plus der Verdacht, den die Leitstelle genannt hat. */
-export function AlarmierungBewerten({ bewertung, onBewertung, vorschlag, leitstelle, onLeitstelle, meldebilder, vergleich, stichwort }: AlarmierungProps) {
+export function AlarmierungBewerten({ bewertung, onBewertung, vorschlag, leitstelle, onLeitstelle, meldebilder, vergleich, stichwort, geprueft, onGeprueft }: AlarmierungProps) {
   return (
     <>
       <Feld label="Passte die Alarmierung zum Befund?">
@@ -160,6 +162,18 @@ export function AlarmierungBewerten({ bewertung, onBewertung, vorschlag, leitste
           {vergleich.status === 'passt' ? 'Passt fachlich zusammen: ' : 'Abweichung: '}
           alarmiert als <strong>{vergleich.quelle.typ === 'kategorie' ? stichwort : vergleich.quelle.name}</strong>, vor Ort <strong>{vergleich.diagnose.name}</strong>.
         </Meldung>
+      )}
+      {vergleich && vergleich.status !== 'passt' && (
+        <Toggle
+          an={geprueft}
+          onChange={onGeprueft}
+          label="Abweichung geprüft"
+          hinweis={
+            vergleich.status === 'offen'
+              ? 'Meldebild, Stichwort oder Diagnose hat noch keine Fachgruppe. Ordne sie zu oder bestätige den Einsatz so.'
+              : 'Stimmen deine Angaben, bestätigst du sie hier. Die Abweichung zählt weiter in der Statistik, der Einsatz ist aber nicht mehr zum Prüfen markiert.'
+          }
+        />
       )}
     </>
   );

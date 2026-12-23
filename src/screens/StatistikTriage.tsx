@@ -290,6 +290,11 @@ function AlarmierungAbschnitt({ t }: { t: TriageStatistik }) {
           ) : (
             <p className="hinweis">Wähle im Einsatz eine Verdachtsdiagnose. Dann siehst du hier, wo Alarmierung und Befund auseinanderlagen.</p>
           )}
+          {t.abweichungPruefen > 0 && (
+            <Meldung art="info">
+              {t.abweichungPruefen === 1 ? 'Ein Einsatz ist' : `${fmtZahl(t.abweichungPruefen)} Einsätze sind`} noch zu prüfen. In der Einsatzliste findest du sie mit dem Filter „Abweichung prüfen“.
+            </Meldung>
+          )}
           {t.ohneFachgruppe > 0 && (
             <p className="hinweis">
               {fmtZahl(t.ohneFachgruppe)} {t.ohneFachgruppe === 1 ? 'Einsatz fehlt' : 'Einsätze fehlen'} im Vergleich, weil eine Fachgruppe nicht zugeordnet ist. Du ergänzt sie unter Mehr → Listen pflegen bei „Meldebilder“, „Verdachtsdiagnosen“ oder „Stichworte“.

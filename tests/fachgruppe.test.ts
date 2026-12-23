@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../src/db/db';
 import { erzeugeBackup, pruefeBackup, stelleWiederHer } from '../src/db/backup';
 import { DIAGNOSEN, MELDEBILDER, SEED_VERSION, sorgeFuerStartlisten } from '../src/db/seed';
-import { fachVon, vergleicheFach, vermuteFach } from '../src/domain/fachgruppe';
+import { abweichungZuPruefen, fachVon, pruefSchluessel, vergleicheFach, vermuteFach } from '../src/domain/fachgruppe';
 import { berechneTriage } from '../src/domain/triageStats';
 import type { Dienst, Einsatz, KatalogEintrag } from '../src/domain/types';
 
@@ -64,6 +64,31 @@ describe('Fachlicher Abgleich', () => {
   it('jeder Eintrag der Startlisten hat eine Gruppe', () => {
     expect(DIAGNOSEN.filter((n) => vermuteFach('diagnose', n).length === 0)).toEqual([]);
     expect(MELDEBILDER.filter((n) => vermuteFach('meldebild', n).length === 0)).toEqual([]);
+  });
+});
+
+describe('Abweichung prüfen', () => {
+  const offen = (x: Einsatz) => abweichungZuPruefen(x, katalog);
+  const geprueft = (x: Einsatz): Einsatz => ({ ...x, abweichungGeprueft: pruefSchluessel(vergleicheFach(x, katalog)!) });
+
+  it('markiert Abweichungen und fehlende Fachgruppen, sonst nichts', () => {
+    expect(offen(e(1, 10, 21))).toBe(true);
+    expect(offen(e(1, 10, 24))).toBe(true);
+    expect(offen(e(1, 10, 20))).toBe(false);
+    expect(offen(e(1, 10, undefined))).toBe(false);
+    expect(offen(e(1, 10, 21, { alarmBewertung: 'passend' }))).toBe(false);
+  });
+  it('ist nach dem Bestätigen erledigt, zählt aber weiter als Abweichung', () => {
+    const x = geprueft(e(1, 10, 21));
+    expect(offen(x)).toBe(false);
+    expect(berechneTriage([x, e(1, 10, 21)], katalog)).toMatchObject({ abweichend: 2, abweichungPruefen: 1 });
+  });
+  it('kommt wieder, wenn sich Angaben oder Fachgruppe ändern', () => {
+    expect(offen({ ...geprueft(e(1, 10, 21)), diagnoseId: 23 })).toBe(true);
+    expect(offen({ ...geprueft(e(1, 10, 21)), leitstelleDiagnoseId: undefined })).toBe(true);
+    const x = geprueft(e(1, 10, 24));
+    expect(offen(x)).toBe(false);
+    expect(abweichungZuPruefen(x, new Map([...katalog, [24, { ...katalog.get(24)!, fach: ['psych' as const] }]]))).toBe(true);
   });
 });
 

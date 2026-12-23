@@ -2,7 +2,7 @@ import { funktionZu, uebernimmFunktion } from '../domain/funktion';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loescheEinsatz, speichereEinsatz, verlaengereDienst } from '../db/speichern';
 import { aaoStufe, ALARMSTUFEN, istAlarmstufe, stufeKraefte, stufeText } from '../domain/alarmstufe';
-import { vergleicheFach } from '../domain/fachgruppe';
+import { abweichungZuPruefen, pruefSchluessel, vergleicheFach } from '../domain/fachgruppe';
 import { kategorieNutzungFuerTyp, sortiereNachNutzung } from '../domain/katalogLogik';
 import { kraefteText, standardKraefte, stichwortText } from '../domain/stichwort';
 import {
@@ -83,6 +83,8 @@ interface FormState {
   /** Verdacht laut Leitstelle (höchstens einer). */
   leitstelle: number[];
   bewertung: AlarmBewertung | null;
+  /** Schlüssel der geprüften Abweichung. */
+  geprueft: string | null;
   massnahmen: MassnahmeEintrag[];
   atemschutz: boolean;
   atemschutzMin: number;
@@ -120,6 +122,7 @@ function neuerEntwurf(dienst: Dienst): FormState {
     diagnose: [],
     leitstelle: [],
     bewertung: null,
+    geprueft: null,
     massnahmen: [],
     atemschutz: false,
     atemschutzMin: 20,
@@ -168,6 +171,7 @@ function ausEinsatz(e: Einsatz): FormState {
     diagnose: e.diagnoseId != null ? [e.diagnoseId] : [],
     leitstelle: e.leitstelleDiagnoseId != null ? [e.leitstelleDiagnoseId] : [],
     bewertung: e.alarmBewertung ?? null,
+    geprueft: e.abweichungGeprueft ?? null,
     massnahmen: e.massnahmen ?? [],
     atemschutz: !!e.atemschutz,
     atemschutzMin: e.atemschutzMin ?? 20,
@@ -336,7 +340,7 @@ function Formular({ bestehend, start, entwurfGeladen, onVerwerfen }: FormProps) 
   const [speichert, setSpeichert] = useState(false);
   const [ergebnisOffen, setErgebnisOffen] = useState(true);
   const [massnahmenOffen, setMassnahmenOffen] = useState(f.massnahmen.length > 0 || (neu && f.typ != null));
-  const [bewertungOffen, setBewertungOffen] = useState(f.bewertung != null || f.leitstelle.length > 0);
+  const [bewertungOffen, setBewertungOffen] = useState(f.bewertung != null || f.leitstelle.length > 0 || (!!bestehend && abweichungZuPruefen(bestehend, daten.katalogMap)));
   const [weitereOffen, setWeitereOffen] = useState(!!(f.ort || f.notiz || f.tagIds.length));
   const [fahrzeugOffen, setFahrzeugOffen] = useState(false);
   const [nachfOffen, setNachfOffen] = useState(f.nachalarmiert || f.nachforderungen.length > 0);
@@ -536,6 +540,7 @@ function Formular({ bestehend, start, entwurfGeladen, onVerwerfen }: FormProps) 
       diagnoseId: rd && !fehleinsatz ? f.diagnose[0] : undefined,
       leitstelleDiagnoseId: rd && !fehleinsatz ? f.leitstelle[0] : undefined,
       alarmBewertung: rd && !fehleinsatz ? (f.bewertung ?? undefined) : undefined,
+      abweichungGeprueft: rd && !fehleinsatz && fachVergleich && f.geprueft === pruefSchluessel(fachVergleich) ? f.geprueft : undefined,
       massnahmen: !fehleinsatz && f.massnahmen.length > 0 ? f.massnahmen : undefined,
       atemschutz: !fehleinsatz && f.atemschutz ? true : undefined,
       atemschutzMin: !fehleinsatz && f.atemschutz ? f.atemschutzMin : undefined,
@@ -851,6 +856,8 @@ function Formular({ bestehend, start, entwurfGeladen, onVerwerfen }: FormProps) 
             onLeitstelle={(leitstelle) => set({ leitstelle })}
             meldebilder={meldebilder}
             vergleich={fachVergleich}
+            geprueft={fachVergleich != null && f.geprueft === pruefSchluessel(fachVergleich)}
+            onGeprueft={(an) => set({ geprueft: an && fachVergleich ? pruefSchluessel(fachVergleich) : null })}
             stichwort={typ ? stichwortText(typ, katalogName(daten, f.kategorie[0])) : ''}
           />
         </Aufklappen>
