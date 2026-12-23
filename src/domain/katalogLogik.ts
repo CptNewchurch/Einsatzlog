@@ -37,7 +37,10 @@ export function nutzung(
       einsaetze.forEach((e) => plus(e.hilfeleistungId));
       break;
     case 'diagnose':
-      einsaetze.forEach((e) => new Set([e.diagnoseId, e.leitstelleDiagnoseId]).forEach(plus));
+      einsaetze.forEach((e) => plus(e.diagnoseId));
+      break;
+    case 'meldebild':
+      einsaetze.forEach((e) => plus(e.leitstelleDiagnoseId));
       break;
     case 'ressource':
       einsaetze.forEach((e) => new Set((e.nachforderungen ?? []).map((x) => x.ressourceId)).forEach(plus));

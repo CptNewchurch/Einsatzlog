@@ -6,8 +6,8 @@ import { istAlarmstufe } from '../domain/alarmstufe';
 import { TYPEN, type Dienst, type Einsatz, type Einstellungen, type KatalogEintrag, type Uebung } from '../domain/types';
 
 export const BACKUP_APP = 'einsatzlog';
-/** 2 = mit Übungen und Feuerwehr-Maßnahmen. Sicherungen der Version 1 lassen sich weiterhin einspielen. */
-export const BACKUP_VERSION = 3;
+/** 2 = mit Übungen und Feuerwehr-Maßnahmen, 3 = neue Ergebnisse, 4 = Meldebilder und Fachgruppen. Ältere Sicherungen lassen sich weiterhin einspielen. */
+export const BACKUP_VERSION = 4;
 
 /** Stand der Startlisten in Sicherungen der Version 1 (App 1.0.0). */
 const SEED_STAND_VERSION_1 = 2;
@@ -39,6 +39,7 @@ const KATALOG_TYPEN = [
   'massnahme',
   'fwmassnahme',
   'diagnose',
+  'meldebild',
   'ressource',
   'tag',
   'uebungsart',
@@ -112,7 +113,7 @@ export function pruefeBackup(roh: unknown): BackupDatei {
 
   const katalogIds = new Set<number>();
   daten.katalog.forEach((k, i) => {
-    if (!istObjekt(k) || !istZahl(k.id) || typeof k.name !== 'string' || !KATALOG_TYPEN.includes(k.typ as string)) {
+    if (!istObjekt(k) || !istZahl(k.id) || typeof k.name !== 'string' || !KATALOG_TYPEN.includes(k.typ as string) || (k.fach != null && !Array.isArray(k.fach))) {
       throw new BackupFehler(`Listeneintrag Nr. ${i + 1} in der Sicherung ist ungültig.`);
     }
     katalogIds.add(k.id);

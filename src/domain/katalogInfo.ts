@@ -10,6 +10,7 @@ export interface KatalogInfo {
 /** Reihenfolge wie in der Übersicht. */
 export const KATALOG_REIHENFOLGE: KatalogTyp[] = [
   'kategorie',
+  'meldebild',
   'diagnose',
   'hilfeleistung',
   'massnahme',
@@ -32,7 +33,12 @@ export const KATALOG_INFO: Record<KatalogTyp, KatalogInfo> = {
   diagnose: {
     titel: 'Verdachtsdiagnosen',
     neu: 'Neue Diagnose',
-    hinweis: 'Für „Verdachtsdiagnose“ und „Laut Leitstelle“ im Einsatz. Die Liste wächst beim Erfassen mit.',
+    hinweis: 'Dein Befund vor Ort, z. B. „Kopfplatzwunde“. Die Fachgruppe entscheidet, ob er zur Alarmierung passt.',
+  },
+  meldebild: {
+    titel: 'Meldebilder',
+    neu: 'Neues Meldebild',
+    hinweis: 'Für „Laut Leitstelle“ im Einsatz, z. B. „Fahrradsturz“. Die Fachgruppe entscheidet, ob der Befund dazu passt.',
   },
   hilfeleistung: {
     titel: 'Hilfeleistungen',

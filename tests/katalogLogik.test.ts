@@ -5,16 +5,15 @@ import type { Dienst, Einsatz, KatalogEintrag, Uebung } from '../src/domain/type
 const einsatz = (rest: Partial<Einsatz>): Einsatz => ({ dienstId: 1, typ: 'N', kategorieId: 1, alarm: 1, status1: 2, ...rest });
 
 describe('Nutzung der Diagnosen', () => {
-  it('zählt Verdachtsdiagnose und Leitstellen-Verdacht, gleiche Diagnose nur einmal je Einsatz', () => {
-    const n = nutzung('diagnose', [], [
+  it('zählt Verdachtsdiagnosen und Meldebilder getrennt', () => {
+    const liste = [
       einsatz({ diagnoseId: 5, leitstelleDiagnoseId: 6 }),
       einsatz({ diagnoseId: 6, leitstelleDiagnoseId: 6 }),
       einsatz({ leitstelleDiagnoseId: 5 }),
       einsatz({}),
-    ]);
-    expect(n.get(5)).toBe(2);
-    expect(n.get(6)).toBe(2);
-    expect(n.size).toBe(2);
+    ];
+    expect([...nutzung('diagnose', [], liste)]).toEqual([[5, 1], [6, 1]]);
+    expect([...nutzung('meldebild', [], liste)]).toEqual([[6, 2], [5, 1]]);
   });
 });
 

@@ -22,7 +22,9 @@ export type Route =
 
 export const KATALOG_SLUGS: Record<string, KatalogTyp> = {
   stichworte: 'kategorie',
+  meldebilder: 'meldebild',
   diagnosen: 'diagnose',
+  hilfeleistungen: 'hilfeleistung',
   massnahmen: 'massnahme',
   'fw-massnahmen': 'fwmassnahme',
   ressourcen: 'ressource',

@@ -1,5 +1,7 @@
 import { bewertungVon, NACA_GRUPPEN, NACA_INFO, NACA_LEICHT_MAX, NACA_NOTARZT_AB, nacaGruppe, type NacaGruppe } from './triage';
 import { ergebnisHinweis } from './ausgangMigration';
+import { vergleicheFach } from './fachgruppe';
+import { stichwortText } from './stichwort';
 import { AUSGAENGE_RD, bereichVon, BEWERTUNGEN, type AlarmBewertung, type Ausgang, type AusgangAlt, type Einsatz, type KatalogEintrag } from './types';
 
 /** Auswertung von Ergebnis, Schweregrad (NACA), Diagnosen und der Frage, ob die Alarmierung zum Befund passte. */
@@ -51,9 +53,11 @@ export interface TriageStatistik {
   /** Eigene Bewertung der Alarmierung; „Sonstige Hilfeleistung“ zählt von selbst als zu hoch. */
   bewertung: Record<AlarmBewertung, number>;
   bewertet: number;
-  /** Einsätze, bei denen Leitstellen-Verdacht und Diagnose vor Ort beide erfasst sind. */
+  /** Einsätze mit Verdachtsdiagnose, die sich fachlich mit Meldebild oder Stichwort vergleichen lassen. */
   vergleichbar: number;
-  /** Davon: Verdacht und Befund unterscheiden sich. */
+  /** Einsätze mit Verdachtsdiagnose, bei denen eine Fachgruppe fehlt. */
+  ohneFachgruppe: number;
+  /** Davon: Alarmierung und Befund haben keine Fachgruppe gemeinsam. */
   abweichend: number;
   abweichungen: Abweichung[];
 }
@@ -108,6 +112,7 @@ export function berechneTriage(einsaetze: readonly Einsatz[], katalog: ReadonlyM
   let fehleinsaetzeFw = 0;
   let vergleichbar = 0;
   let abweichend = 0;
+  let ohneFachgruppe = 0;
 
   einsaetze.forEach((e) => {
     if (bereichVon(e.typ) === 'FW') {
@@ -144,19 +149,23 @@ export function berechneTriage(einsaetze: readonly Einsatz[], katalog: ReadonlyM
     const b = bewertungVon(e);
     if (b) bewertung[b] += 1;
 
-    if (e.leitstelleDiagnoseId != null && e.diagnoseId != null) {
+    const v = vergleicheFach(e, katalog);
+    if (v?.status === 'offen') ohneFachgruppe += 1;
+    else if (v) {
       vergleichbar += 1;
-      if (e.leitstelleDiagnoseId !== e.diagnoseId) {
+      if (v.status === 'abweichung') {
         abweichend += 1;
-        const key = `${e.leitstelleDiagnoseId}>${e.diagnoseId}`;
+        // Ohne Meldebild steht das Stichwort da, z. B. „R-VU“.
+        const alarm = v.quelle.typ === 'kategorie' ? stichwortText(e.typ, v.quelle.name) : v.quelle.name;
+        const key = `${alarm}>${v.diagnose.id}`;
         const p = paare.get(key);
         if (p) p.n += 1;
         else
           paare.set(key, {
-            leitstelleId: e.leitstelleDiagnoseId,
-            diagnoseId: e.diagnoseId,
-            leitstelle: name(e.leitstelleDiagnoseId),
-            diagnose: name(e.diagnoseId),
+            leitstelleId: v.quelle.id!,
+            diagnoseId: v.diagnose.id!,
+            leitstelle: alarm,
+            diagnose: v.diagnose.name,
             n: 1,
           });
       }
@@ -185,6 +194,7 @@ export function berechneTriage(einsaetze: readonly Einsatz[], katalog: ReadonlyM
     bewertung,
     bewertet: BEWERTUNGEN.reduce((summe, b) => summe + bewertung[b], 0),
     vergleichbar,
+    ohneFachgruppe,
     abweichend,
     abweichungen: [...paare.values()].sort((x, y) => y.n - x.n || x.leitstelle.localeCompare(y.leitstelle, 'de')),
   };

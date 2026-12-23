@@ -1,5 +1,6 @@
 import { funktionsAbschnitte, funktionZu } from '../domain/funktion';
 import { ausgangName, ergebnisHinweis } from '../domain/ausgangMigration';
+import { vergleicheFach } from '../domain/fachgruppe';
 import { stufeVon } from '../domain/alarmstufe';
 import { berechneDienstZeiten, dienstSaldo } from '../domain/zeiten';
 import { BEREICH_NAME, stichwortText } from '../domain/stichwort';
@@ -51,6 +52,7 @@ export function erzeugeEinsaetzeCsv(
     'Nachalarmiert', 'Nachforderungen', 'Ergebnis', 'NACA', 'NACA-Gruppe', 'Verdachtsdiagnose', 'Laut Leitstelle',
     'Bewertung Alarmierung', 'Altersgruppe', 'Notarzt vor Ort',
     'Maßnahmen', 'Atemschutz', 'Atemschutz (min)', 'Ort', 'Tags', 'Notiz', 'Danach aus Status 1 alarmiert', 'Hilfeleistung (Stichwort)', 'Ergebnis prüfen',
+    'Befund zur Alarmierung',
   ];
   const zeilen = [...einsaetze]
     .sort((a, b) => a.alarm - b.alarm)
@@ -96,6 +98,7 @@ export function erzeugeEinsaetzeCsv(
         e.status2 == null && e.folgeAusStatus1 ? true : '',
         e.ausgang === 'hilfeleistung' ? name(e.hilfeleistungId) : '',
         ergebnisHinweis(e) ? true : '',
+        { passt: 'passt', abweichung: 'weicht ab', offen: '' }[vergleicheFach(e, katalog)?.status ?? 'offen'],
       ];
     });
   return csvText(kopf, zeilen);

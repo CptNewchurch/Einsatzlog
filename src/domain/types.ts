@@ -21,13 +21,28 @@ export type KatalogTyp =
   | 'massnahme'
   /** Maßnahmen im Feuerwehreinsatz, ausgeführt auf Befehl. */
   | 'fwmassnahme'
+  /** Verdachtsdiagnose vor Ort. */
   | 'diagnose'
+  /** Meldebild bei der Alarmierung („Laut Leitstelle“), z. B. Fahrradsturz oder V. a. AKS. */
+  | 'meldebild'
   | 'ressource'
   | 'tag'
   /** Stichwort einer sonstigen Hilfeleistung im Rettungsdienst, z. B. Tragehilfe. */
   | 'hilfeleistung'
   /** Art einer Übung, z. B. Atemschutz oder Reanimation. */
   | 'uebungsart';
+
+/** Fachgruppen für den Abgleich zwischen Alarmierung und Befund. */
+export type Fachgruppe = 'trauma' | 'intern' | 'neuro' | 'psych' | 'gyn' | 'sonstige';
+export const FACHGRUPPEN: readonly Fachgruppe[] = ['trauma', 'intern', 'neuro', 'psych', 'gyn', 'sonstige'];
+export const FACHGRUPPE_NAME: Record<Fachgruppe, string> = {
+  trauma: 'Trauma / Chirurgie',
+  intern: 'Internistisch',
+  neuro: 'Neurologisch',
+  psych: 'Psychiatrisch',
+  gyn: 'Geburt / Gynäkologie',
+  sonstige: 'Sonstiges',
+};
 
 export type MassnahmeArt = 'medikament' | 'invasiv' | 'sonstige';
 
@@ -64,6 +79,8 @@ export interface KatalogEintrag {
   art?: MassnahmeArt;
   /** Nur Feuerwehr-Maßnahmen. */
   gruppe?: FwGruppe;
+  /** Nur Meldebilder, Verdachtsdiagnosen und Stichworte im Rettungsdienst: eigene Zuordnung; ohne Angabe gilt der Vorschlag aus dem Namen. */
+  fach?: Fachgruppe[];
   /** Nur Maßnahmen aus dem Kompendium: Schlüssel für die Einordnung (z. B. „med:epinephrin“). */
   kompendiumKey?: string;
 }
@@ -323,7 +340,7 @@ export interface Einsatz {
   hilfeleistungId?: number;
   /** Verdachtsdiagnose vor Ort (Liste „diagnose“). */
   diagnoseId?: number;
-  /** Verdacht laut Leitstelle bei der Alarmierung, z. B. „AKS“ (Liste „diagnose“). */
+  /** Meldebild laut Leitstelle, z. B. „Fahrradsturz“ (Liste „meldebild“; bis 1.8.0 aus der Liste „diagnose“). */
   leitstelleDiagnoseId?: number;
   alarmBewertung?: AlarmBewertung;
   massnahmen?: MassnahmeEintrag[];

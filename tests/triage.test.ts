@@ -132,10 +132,12 @@ describe('Auswertung Ergebnis und Alarmierung', () => {
   });
 
   it('hält die Abweichung zwischen Leitstelle und Befund fest', () => {
-    expect(t.vergleichbar).toBe(2);
-    expect(t.abweichend).toBe(1);
+    expect(t.vergleichbar).toBe(3);
+    expect(t.abweichend).toBe(2);
     expect(t.abweichungen).toEqual([
       { leitstelleId: 6, diagnoseId: 5, leitstelle: 'Akutes Koronarsyndrom (AKS)', diagnose: 'Rückenschmerzen', n: 1 },
+      // Ohne Meldebild zählt das Stichwort.
+      { leitstelleId: 1, diagnoseId: 7, leitstelle: 'R-Internistisch', diagnose: 'Sturz', n: 1 },
     ]);
   });
 

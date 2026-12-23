@@ -208,13 +208,13 @@ function AlarmierungAbschnitt({ t }: { t: TriageStatistik }) {
   const bereichLeicht = `NACA I–${roemisch(NACA_LEICHT_MAX)}`;
   const bereichSchwer = `NACA ${roemisch(NACA_NOTARZT_AB)}–VII`;
   const abw = t.abweichungen.slice(0, MAX_ABWEICHUNGEN);
-  const hatAngaben = t.bewertet > 0 || nl.von > 0 || rs.von > 0 || t.vergleichbar > 0;
+  const hatAngaben = t.bewertet > 0 || nl.von > 0 || rs.von > 0 || t.vergleichbar > 0 || t.ohneFachgruppe > 0;
 
   return (
     <Abschnitt titel="Alarmierung und Befund">
       {!hatAngaben ? (
         <p className="hinweis">
-          Hier erscheint, wie oft das Stichwort der Leitstelle zum Befund passte. Du bewertest die Alarmierung im Einsatz unter „Alarmierung bewerten“, dort hältst du auch den Verdacht der Leitstelle fest. „Nur Transport“ und „Hilfeleistung“ zählen von selbst als zu hoch.
+          Hier erscheint, wie oft das Stichwort der Leitstelle zum Befund passte. Du bewertest die Alarmierung im Einsatz unter „Alarmierung bewerten“, dort hältst du auch das Meldebild der Leitstelle fest. „Sonstige Hilfeleistung“ zählt von selbst als zu hoch.
         </p>
       ) : (
         <>
@@ -260,14 +260,14 @@ function AlarmierungAbschnitt({ t }: { t: TriageStatistik }) {
             <div>
               <h3 className="tabelle__titel">Leitstelle und Befund</h3>
               {abw.length === 0 ? (
-                <p className="hinweis">Keine Abweichung: Verdacht der Leitstelle und Befund stimmten überein.</p>
+                <p className="hinweis">Keine Abweichung: Alarmierung und Befund passten fachlich zusammen.</p>
               ) : (
                 <ul className="abweichungen">
                   {abw.map((a) => (
-                    <li key={`${a.leitstelleId}-${a.diagnoseId}`} className="abweichung">
+                    <li key={`${a.leitstelle}-${a.diagnoseId}`} className="abweichung">
                       <dl className="abweichung__paar">
                         <div>
-                          <dt>Leitstelle</dt>
+                          <dt>Alarmiert</dt>
                           <dd>{a.leitstelle}</dd>
                         </div>
                         <div>
@@ -283,12 +283,17 @@ function AlarmierungAbschnitt({ t }: { t: TriageStatistik }) {
                 </ul>
               )}
               <p className="hinweis">
-                Bei {fmtZahl(t.vergleichbar)} {t.vergleichbar === 1 ? 'Einsatz' : 'Einsätzen'} sind Verdacht der Leitstelle und Diagnose vor Ort erfasst. {fmtZahl(t.abweichend)} davon weichen voneinander ab
-                {t.abweichungen.length > abw.length ? `, die ${abw.length} häufigsten Paare siehst du hier` : ''}.
+                Bei {fmtZahl(t.vergleichbar)} {t.vergleichbar === 1 ? 'Einsatz' : 'Einsätzen'} lässt sich der Befund mit der Alarmierung vergleichen, {fmtZahl(t.abweichend)}× passte er fachlich nicht
+                {t.abweichungen.length > abw.length ? `, die ${abw.length} häufigsten Paare siehst du hier` : ''}. Verglichen wird die Fachgruppe von Meldebild und Verdachtsdiagnose, ohne Meldebild die des Stichworts.
               </p>
             </div>
           ) : (
-            <p className="hinweis">Halte im Einsatz unter „Alarmierung bewerten“ fest, was die Leitstelle vermutet hat. Dann siehst du hier, wo Verdacht und Befund auseinanderlagen.</p>
+            <p className="hinweis">Wähle im Einsatz eine Verdachtsdiagnose. Dann siehst du hier, wo Alarmierung und Befund auseinanderlagen.</p>
+          )}
+          {t.ohneFachgruppe > 0 && (
+            <p className="hinweis">
+              {fmtZahl(t.ohneFachgruppe)} {t.ohneFachgruppe === 1 ? 'Einsatz fehlt' : 'Einsätze fehlen'} im Vergleich, weil eine Fachgruppe nicht zugeordnet ist. Du ergänzt sie unter Mehr → Listen pflegen bei „Meldebilder“, „Verdachtsdiagnosen“ oder „Stichworte“.
+            </p>
           )}
         </>
       )}

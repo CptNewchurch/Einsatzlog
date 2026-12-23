@@ -3,6 +3,7 @@ import { kraefteText } from '../domain/stichwort';
 import { fmtDatumKurz, fmtDauer, fmtZeit, minutenZwischen } from '../domain/time';
 import { bewertungVon, NACA_INFO } from '../domain/triage';
 import { ausgangName, ergebnisHinweis } from '../domain/ausgangMigration';
+import { vergleicheFach } from '../domain/fachgruppe';
 import { bereichVon, type Einsatz } from '../domain/types';
 import { einsatzTitel, katalogName, useDaten } from '../state/daten';
 
@@ -22,7 +23,9 @@ export function EinsatzZeile({ einsatz: e, mitDatum }: Props) {
   if (ergebnisHinweis(e)) marken.push('Ergebnis prüfen');
   if (e.naca != null) marken.push(`NACA ${NACA_INFO[e.naca - 1]?.roemisch ?? e.naca}`);
   if (e.diagnoseId != null) marken.push(katalogName(d, e.diagnoseId));
-  if (e.leitstelleDiagnoseId != null && e.leitstelleDiagnoseId !== e.diagnoseId) marken.push(`Leitstelle: ${katalogName(d, e.leitstelleDiagnoseId)}`);
+  const fach = vergleicheFach(e, d.katalogMap);
+  if (e.leitstelleDiagnoseId != null && katalogName(d, e.leitstelleDiagnoseId) !== katalogName(d, e.diagnoseId)) marken.push(`Leitstelle: ${katalogName(d, e.leitstelleDiagnoseId)}`);
+  if (fach?.status === 'abweichung') marken.push('Befund weicht ab');
   const bewertung = bewertungVon(e);
   if (bewertung === 'hoch') marken.push('Alarm zu hoch');
   else if (bewertung === 'niedrig') marken.push('Alarm zu niedrig');

@@ -57,7 +57,7 @@ describe('Routen für Listen', () => {
   });
 
   it('jeder Listentyp hat einen Pfad, der zu ihm zurückführt', () => {
-    (['kategorie', 'diagnose', 'massnahme', 'fwmassnahme', 'ressource', 'fahrzeug', 'rolle', 'wache', 'standort', 'uebungsart', 'tag'] as const).forEach((typ) => {
+    (['kategorie', 'diagnose', 'meldebild', 'hilfeleistung', 'massnahme', 'fwmassnahme', 'ressource', 'fahrzeug', 'rolle', 'wache', 'standort', 'uebungsart', 'tag'] as const).forEach((typ) => {
       expect(parseRoute(`#${katalogPfad(typ)}`)).toEqual({ name: 'katalog', typ });
     });
   });

@@ -1,14 +1,18 @@
 import { useMemo, useState } from 'react';
 import { aendereKatalogEintrag, legeKatalogEintragAn, loescheKatalogEintrag } from '../db/katalog';
 import { KATALOG_INFO, KATALOG_REIHENFOLGE } from '../domain/katalogInfo';
+import { fachVon, vermuteFach } from '../domain/fachgruppe';
 import { nameKey, normName, nutzung } from '../domain/katalogLogik';
 import { BEREICH_NAME } from '../domain/stichwort';
 import {
   FW_GRUPPEN,
   FW_GRUPPE_KURZ,
   FW_GRUPPE_NAME,
+  FACHGRUPPEN,
+  FACHGRUPPE_NAME,
   TYPEN,
   type Bereich,
+  type Fachgruppe,
   type FwGruppe,
   type KatalogEintrag,
   type KatalogTyp,
@@ -39,7 +43,7 @@ export function KatalogUebersicht() {
         Neue Einträge legst du am schnellsten direkt beim Erfassen mit „+ Neu“ an. Hier benennst du sie um, blendest sie aus oder löschst, was du nie benutzt hast.
       </p>
       <ul className="menue">
-        {KATALOG_REIHENFOLGE.filter((typ) => !(einst.bereiche === 'fw' && (typ === 'massnahme' || typ === 'diagnose')) && !(einst.bereiche === 'rd' && typ === 'fwmassnahme')).map((typ) => (
+        {KATALOG_REIHENFOLGE.filter((typ) => !(einst.bereiche === 'fw' && (typ === 'massnahme' || typ === 'diagnose' || typ === 'meldebild')) && !(einst.bereiche === 'rd' && typ === 'fwmassnahme')).map((typ) => (
           <li key={typ}>
             <button type="button" className="menuezeile" onClick={() => navigate(katalogPfad(typ))}>
               <span className="menuezeile__text">
@@ -68,6 +72,9 @@ function meta(k: KatalogEintrag): string {
   switch (k.typ) {
     case 'kategorie':
       return (k.typen ?? []).length > 0 ? [...(k.typen ?? [])].sort((a, b) => TYPEN.indexOf(a) - TYPEN.indexOf(b)).join(' · ') : 'ohne Typ';
+    case 'diagnose':
+    case 'meldebild':
+      return fachVon(k).map((g) => FACHGRUPPE_NAME[g]).join(' · ') || 'ohne Fachgruppe';
     case 'fahrzeug':
     case 'rolle':
     case 'uebungsart':
@@ -87,6 +94,8 @@ interface Entwurf {
   bereich: Bereich | 'beide';
   art: MassnahmeArt;
   gruppe: FwGruppe;
+  /** Eigene Zuordnung; ohne gilt der Vorschlag aus dem Namen. */
+  fach?: Fachgruppe[];
   aktiv: boolean;
 }
 
@@ -97,6 +106,7 @@ function entwurfVon(k?: KatalogEintrag): Entwurf {
     bereich: k?.bereich ?? 'beide',
     art: k?.art ?? 'sonstige',
     gruppe: k?.gruppe ?? 'sonstige',
+    fach: k?.fach,
     aktiv: k?.aktiv ?? true,
   };
 }
@@ -122,11 +132,16 @@ function KatalogBearbeiten({ typ, eintrag, verwendet, onClose }: BearbeitenProps
   const doppelt = katalog.some((k) => k.typ === typ && k.id !== eintrag?.id && nameKey(k.name) === nameKey(sauber));
   const nameFehler = fehler ?? (sauber === '' ? 'Der Name darf nicht leer sein.' : doppelt ? `„${sauber}“ gibt es in dieser Liste schon.` : undefined);
 
+  // Bei Stichworten zählt die Fachgruppe nur im Rettungsdienst.
+  const mitFach = typ === 'diagnose' || typ === 'meldebild' || (typ === 'kategorie' && (e.typen.includes('R') || e.typen.includes('N')));
+  const fach = e.fach ?? vermuteFach(typ, sauber);
+
   const felder = (): Partial<KatalogEintrag> => ({
     ...(typ === 'kategorie' ? { typen: e.typen } : {}),
     ...(typ === 'fahrzeug' || typ === 'rolle' || typ === 'uebungsart' ? { bereich: e.bereich === 'beide' ? undefined : e.bereich } : {}),
     ...(typ === 'massnahme' && !artFest ? { art: e.art } : {}),
     ...(typ === 'fwmassnahme' ? { gruppe: e.gruppe } : {}),
+    ...(mitFach && e.fach ? { fach: e.fach } : {}),
   });
 
   const speichern = async () => {
@@ -195,6 +210,17 @@ function KatalogBearbeiten({ typ, eintrag, verwendet, onClose }: BearbeitenProps
         {(typ === 'fahrzeug' || typ === 'rolle' || typ === 'uebungsart') && (
           <Feld label="Vorschlagen bei">
             <Segment<Bereich | 'beide'> label="Bereich" wert={e.bereich} onChange={(bereich) => setE({ ...e, bereich })} optionen={BEREICH_OPTIONEN} />
+          </Feld>
+        )}
+        {mitFach && (
+          <Feld label="Fachgruppe" hinweis="Alarmierung und Befund passen zusammen, wenn sie eine Gruppe gemeinsam haben. Mehrere sind möglich.">
+            <ChipReihe label="Fachgruppe">
+              {FACHGRUPPEN.map((g) => (
+                <Chip key={g} klein ton="rd" aktiv={fach.includes(g)} onClick={() => setE({ ...e, fach: fach.includes(g) ? fach.filter((x) => x !== g) : [...fach, g] })}>
+                  {FACHGRUPPE_NAME[g]}
+                </Chip>
+              ))}
+            </ChipReihe>
           </Feld>
         )}
         {typ === 'fwmassnahme' && (

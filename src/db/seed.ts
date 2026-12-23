@@ -188,6 +188,34 @@ export const DIAGNOSEN: string[] = [
   'Kein pathologischer Befund',
 ];
 
+/** Häufige Meldebilder bei der Alarmierung. Die Fachgruppe ergibt sich aus dem Namen und lässt sich ändern. */
+export const MELDEBILDER: string[] = [
+  'Sturz',
+  'Akutes Koronarsyndrom (AKS)',
+  'Dyspnoe / Atemnot',
+  'Schlaganfall / TIA',
+  'Bewusstlose Person',
+  'Synkope / Kollaps',
+  'Verkehrsunfall (VU)',
+  'Fahrradsturz',
+  'Krampfanfall',
+  'Bauchschmerzen',
+  'Verletzung / Blutung',
+  'Sturz aus Höhe',
+  'Reanimation',
+  'AZ-Verschlechterung',
+  'Rückenschmerzen',
+  'Schwindel',
+  'Hypoglykämie',
+  'Anaphylaxie',
+  'Intoxikation (Medikamente / Drogen)',
+  'Alkoholintoxikation',
+  'Psychiatrischer Notfall',
+  'Geburtshilflicher Notfall',
+  'Verbrennung / Verbrühung',
+  'Hilflose Lage / Soziale Indikation',
+];
+
 /**
  * Typische Maßnahmen im Feuerwehreinsatz. Sie werden auf Befehl ausgeführt und deshalb ohne
  * Rechtsgrundlage erfasst. Die Liste ist ein Anfang: eigene Maßnahmen legst du beim Erfassen an.
@@ -277,8 +305,9 @@ const HILFELEISTUNGEN = ['Tragehilfe', 'Aufstehhilfe', 'Türöffnung', 'Sturz oh
  *  3 = Feuerwehr-Maßnahmen und Übungsarten
  *  4 = Feuerwehr-Stichworte nach der AAO; sie lösen die vorläufigen Vorschläge ab
  *  5 = Stichwörter für die „Sonstige Hilfeleistung“ im Rettungsdienst
+ *  6 = Meldebilder („Laut Leitstelle“) als eigene Liste, getrennt von den Verdachtsdiagnosen
  */
-export const SEED_VERSION = 5;
+export const SEED_VERSION = 6;
 
 type Neu = Omit<KatalogEintrag, 'id'>;
 
@@ -307,7 +336,8 @@ export function seedEintraege(ab = 0): Neu[] {
   ];
   const v4: Neu[] = KATEGORIEN_FW.map((k): Neu => ({ typ: 'kategorie', name: k.name, aktiv: true, typen: [...k.typen] }));
   const v5: Neu[] = HILFELEISTUNGEN.map((name): Neu => ({ typ: 'hilfeleistung', name, aktiv: true }));
-  return [...(ab < 1 ? v1 : []), ...(ab < 2 ? v2 : []), ...(ab < 3 ? v3 : []), ...(ab < 4 ? v4 : []), ...(ab < 5 ? v5 : [])];
+  const v6: Neu[] = MELDEBILDER.map((name): Neu => ({ typ: 'meldebild', name, aktiv: true }));
+  return [...(ab < 1 ? v1 : []), ...(ab < 2 ? v2 : []), ...(ab < 3 ? v3 : []), ...(ab < 4 ? v4 : []), ...(ab < 5 ? v5 : []), ...(ab < 6 ? v6 : [])];
 }
 
 /**
@@ -350,6 +380,33 @@ async function ergaenzeTypenDerAao(): Promise<void> {
   }
 }
 
+/**
+ * Bis 1.8.0 kam „Laut Leitstelle“ aus der Liste der Verdachtsdiagnosen. Die Einsätze zeigen danach auf das
+ * gleichnamige Meldebild. Ein selbst angelegter Eintrag, der nur für die Leitstelle benutzt wurde
+ * (z. B. „Fahrradsturz“), wird bei den Diagnosen ausgeblendet.
+ */
+async function trenneMeldebilder(): Promise<void> {
+  const einsaetze = await db.einsaetze.toArray();
+  const katalog = await db.katalog.toArray();
+  const nachId = new Map(katalog.map((k) => [k.id!, k]));
+  const meldebilder = new Map(katalog.filter((k) => k.typ === 'meldebild').map((k) => [nameKey(k.name), k.id!]));
+  const alsBefund = new Set(einsaetze.map((e) => e.diagnoseId));
+  const start = new Set(DIAGNOSEN.map(nameKey));
+  const ziel = new Map<number, number>();
+  for (const id of new Set(einsaetze.map((e) => e.leitstelleDiagnoseId))) {
+    const alt = id == null ? undefined : nachId.get(id);
+    if (!alt || alt.typ !== 'diagnose') continue;
+    const key = nameKey(alt.name);
+    const neu = meldebilder.get(key) ?? (await db.katalog.add({ typ: 'meldebild', name: alt.name, aktiv: true }));
+    ziel.set(alt.id!, neu);
+    if (!alsBefund.has(alt.id) && !start.has(key)) await db.katalog.update(alt.id!, { aktiv: false });
+  }
+  for (const e of einsaetze) {
+    const neu = e.leitstelleDiagnoseId != null ? ziel.get(e.leitstelleDiagnoseId) : undefined;
+    if (neu != null) await db.einsaetze.update(e.id!, { leitstelleDiagnoseId: neu });
+  }
+}
+
 /** Legt fehlende Startlisten an – höchstens einmal je Version, auch bei doppeltem Aufruf. */
 export async function sorgeFuerStartlisten(): Promise<void> {
   await db.transaction('rw', db.katalog, db.einsaetze, db.meta, async () => {
@@ -361,6 +418,7 @@ export async function sorgeFuerStartlisten(): Promise<void> {
     const neu = seedEintraege(stand).filter((k) => !vorhanden.has(schluessel(k.typ, k.name)));
     if (neu.length > 0) await db.katalog.bulkAdd(neu);
     if (stand < 4) await ergaenzeTypenDerAao();
+    if (stand < 6) await trenneMeldebilder();
     await db.meta.put({ key: 'seedVersion', value: SEED_VERSION });
   });
 }

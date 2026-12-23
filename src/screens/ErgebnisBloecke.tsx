@@ -4,11 +4,17 @@ import {
   AUSGANG_INFO,
   BEWERTUNG_INFO,
   BEWERTUNGEN,
+  FACHGRUPPEN,
+  FACHGRUPPE_NAME,
   type AlarmBewertung,
   type Altersgruppe,
   type Ausgang,
+  type KatalogEintrag,
 } from '../domain/types';
 import { NACA_INFO, type BewertungsVorschlag } from '../domain/triage';
+import { aendereKatalogEintrag } from '../db/katalog';
+import { fachVon, type FachVergleich } from '../domain/fachgruppe';
+import { useDaten } from '../state/daten';
 import { Chip, ChipReihe, Feld, Knopf, Meldung } from '../ui/controls';
 import { KatalogAuswahl } from '../ui/katalogwahl';
 import type { KatalogListe } from '../ui/katalogListen';
@@ -103,16 +109,15 @@ interface AlarmierungProps {
   vorschlag: BewertungsVorschlag | null;
   leitstelle: number[];
   onLeitstelle: (ids: number[]) => void;
-  diagnosen: KatalogListe;
-  /** Verdachtsdiagnose vor Ort, für den Vergleich. */
-  diagnoseVorOrt: number | undefined;
+  meldebilder: KatalogListe;
+  /** Fachlicher Abgleich mit dem Befund vor Ort. */
+  vergleich: FachVergleich | null;
+  /** Alarmstichwort, z. B. „R-VU“. */
+  stichwort: string;
 }
 
 /** Eigene Einschätzung der Alarmierung plus der Verdacht, den die Leitstelle genannt hat. */
-export function AlarmierungBewerten({ bewertung, onBewertung, vorschlag, leitstelle, onLeitstelle, diagnosen, diagnoseVorOrt }: AlarmierungProps) {
-  const leitstelleId = leitstelle[0];
-  const abweichend = leitstelleId != null && diagnoseVorOrt != null && leitstelleId !== diagnoseVorOrt;
-  const name = (id: number) => diagnosen.namen.get(id) ?? '?';
+export function AlarmierungBewerten({ bewertung, onBewertung, vorschlag, leitstelle, onLeitstelle, meldebilder, vergleich, stichwort }: AlarmierungProps) {
   return (
     <>
       <Feld label="Passte die Alarmierung zum Befund?">
@@ -138,22 +143,54 @@ export function AlarmierungBewerten({ bewertung, onBewertung, vorschlag, leitste
       )}
       <KatalogAuswahl
         label="Laut Leitstelle"
-        katalogTyp="diagnose"
-        vorschlaege={diagnosen.vorschlaege}
-        alle={diagnosen.alle}
+        katalogTyp="meldebild"
+        vorschlaege={meldebilder.vorschlaege}
+        alle={meldebilder.alle}
         ausgewaehlt={leitstelle}
         onChange={onLeitstelle}
         klein
         maxChips={6}
-        nutzung={diagnosen.zaehler}
-        namenAusgewaehlt={diagnosen.namen}
-        hinweis="Der Verdacht bei der Alarmierung, z. B. „V. a. AKS“."
+        nutzung={meldebilder.zaehler}
+        namenAusgewaehlt={meldebilder.namen}
+        hinweis="Das Meldebild bei der Alarmierung, z. B. „Fahrradsturz“ oder „AKS“."
       />
-      {abweichend && (
+      <FachZuordnen id={leitstelle[0]} />
+      {vergleich && vergleich.status !== 'offen' && (
         <Meldung art="info">
-          Abweichung: Die Leitstelle vermutete <strong>{name(leitstelleId)}</strong>, vor Ort fand sich <strong>{name(diagnoseVorOrt)}</strong>.
+          {vergleich.status === 'passt' ? 'Passt fachlich zusammen: ' : 'Abweichung: '}
+          alarmiert als <strong>{vergleich.quelle.typ === 'kategorie' ? stichwort : vergleich.quelle.name}</strong>, vor Ort <strong>{vergleich.diagnose.name}</strong>.
         </Meldung>
       )}
     </>
+  );
+}
+
+/** Fragt die Fachgruppe ab, solange ein gewählter Eintrag noch keine hat, z. B. direkt nach „+ Neu“. */
+export function FachZuordnen({ id }: { id: number | undefined }) {
+  const { katalogMap } = useDaten();
+  const eintrag = id == null ? undefined : katalogMap.get(id);
+  return eintrag ? <FachFrage key={eintrag.id} eintrag={eintrag} /> : null;
+}
+
+function FachFrage({ eintrag }: { eintrag: KatalogEintrag }) {
+  // Bleibt nach dem ersten Antippen stehen, damit sich mehrere Gruppen wählen lassen.
+  const [noetig] = useState(() => fachVon(eintrag).length === 0);
+  if (!noetig) return null;
+  const fach = fachVon(eintrag);
+  return (
+    <Feld label={`Fachgruppe von „${eintrag.name}“`} hinweis="Einmal zuordnen, mehrere sind möglich. Danach vergleicht die App Alarmierung und Befund.">
+      <ChipReihe label="Fachgruppe">
+        {FACHGRUPPEN.map((g) => (
+          <Chip
+            key={g}
+            klein
+            aktiv={fach.includes(g)}
+            onClick={() => void aendereKatalogEintrag(eintrag.id!, { fach: fach.includes(g) ? fach.filter((x) => x !== g) : [...fach, g] })}
+          >
+            {FACHGRUPPE_NAME[g]}
+          </Chip>
+        ))}
+      </ChipReihe>
+    </Feld>
   );
 }

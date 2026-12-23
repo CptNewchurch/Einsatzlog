@@ -58,6 +58,12 @@ export function Ueber() {
         </ul>
       </Abschnitt>
 
+      <Abschnitt titel="Alarmierung und Befund">
+        <p className="text">
+          Meldebild („Fahrradsturz“) und Verdachtsdiagnose („Kopfplatzwunde“) gehören zu Fachgruppen wie Trauma oder Internistisch. Haben beide eine Gruppe gemeinsam, passt der Befund zur Alarmierung. Ohne Meldebild zählt die Gruppe des Stichworts. Bewertest du die Alarmierung selbst als „Passend“, gilt das. Die Gruppen schlägt die App nach dem Namen vor, du änderst sie unter Mehr → Listen pflegen. Ob zu hoch oder zu niedrig alarmiert wurde, ist davon unabhängig.
+        </p>
+      </Abschnitt>
+
       <Abschnitt titel="NACA-Beispiele">
         <p className="text">
           Welches Krankheitsbild zu welchem NACA-Wert gehört, ist nirgends amtlich festgelegt: Der Wert beschreibt den Zustand des Patienten, nicht die Diagnose allein. Die Tabelle beim NACA-Feld („Beispiele“) ist deshalb ein Richtwert. Von den <span className="zahl">{NACA_ANZAHL}</span> Einträgen sind <span className="zahl">{NACA_LIT}</span> mit „Lit.“ gekennzeichnet, sie stehen so in der Fachliteratur (DocCheck Flexikon, Wikipedia). Die übrigen sind aus den Definitionen der Stufen und aus Einstufungen nach Schwere abgeleitet (Notarztindikationskatalog Hessen 2024, Notarztindikationen aus Innsbruck, Schutz und Rettung Zürich). Die Einstufung bleibt deine fachliche Entscheidung.

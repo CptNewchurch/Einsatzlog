@@ -2,6 +2,7 @@ import { funktionZu, uebernimmFunktion } from '../domain/funktion';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loescheEinsatz, speichereEinsatz, verlaengereDienst } from '../db/speichern';
 import { aaoStufe, ALARMSTUFEN, istAlarmstufe, stufeKraefte, stufeText } from '../domain/alarmstufe';
+import { vergleicheFach } from '../domain/fachgruppe';
 import { kategorieNutzungFuerTyp, sortiereNachNutzung } from '../domain/katalogLogik';
 import { kraefteText, standardKraefte, stichwortText } from '../domain/stichwort';
 import {
@@ -45,7 +46,7 @@ import { AUSGANG_ALT_INFO, istAusgangAlt } from '../domain/ausgangMigration';
 import { ohneLeere, useKatalogListe } from '../ui/katalogListen';
 import { Bestaetigung, useToast } from '../ui/overlays';
 import { Seite } from '../ui/seite';
-import { AlarmierungBewerten, AlterWahl, AusgangWahl, JaNein, NacaWahl } from './ErgebnisBloecke';
+import { AlarmierungBewerten, FachZuordnen, AlterWahl, AusgangWahl, JaNein, NacaWahl } from './ErgebnisBloecke';
 
 /* ---------- Formularzustand ---------- */
 
@@ -376,6 +377,7 @@ function Formular({ bestehend, start, entwurfGeladen, onVerwerfen }: FormProps) 
   const ressourcen = useKatalogListe('ressource');
   const tags = useKatalogListe('tag');
   const diagnosen = useKatalogListe('diagnose');
+  const meldebilder = useKatalogListe('meldebild');
   const hilfeleistungen = useKatalogListe('hilfeleistung');
 
   /* ---- Zeiten ---- */
@@ -588,6 +590,12 @@ function Formular({ bestehend, start, entwurfGeladen, onVerwerfen }: FormProps) 
           .join(' · ')
       : [f.ausgang === 'fehleinsatz' ? 'Fehleinsatz' : '', f.atemschutz ? `Atemschutz ${f.atemschutzMin} min` : ''].filter(Boolean).join(' · ');
   const leitstelleName = katalogName(daten, f.leitstelle[0]);
+  const fachVergleich = typ
+    ? vergleicheFach(
+        { typ, kategorieId: f.kategorie[0], diagnoseId: f.diagnose[0], leitstelleDiagnoseId: f.leitstelle[0], alarmBewertung: f.bewertung ?? undefined },
+        daten.katalogMap,
+      )
+    : null;
   const bewertungSumme = f.bewertung
     ? [BEWERTUNG_INFO[f.bewertung].kurz, leitstelleName ? `Leitstelle: ${leitstelleName}` : ''].filter(Boolean).join(' · ')
     : vorschlag
@@ -787,6 +795,7 @@ function Formular({ bestehend, start, entwurfGeladen, onVerwerfen }: FormProps) 
                 namenAusgewaehlt={diagnosen.namen}
                 hinweis="Dein Befund vor Ort. Was fehlt, legst du mit „+ Neu“ an."
               />
+              <FachZuordnen id={f.diagnose[0]} />
               <AlterWahl wert={f.alter} onChange={(alter) => set({ alter })} />
               <JaNein label="Notarzt vor Ort" wert={f.notarzt} onChange={(notarzt) => set({ notarzt })} fehler={fehler.notarzt} />
             </>
@@ -840,8 +849,9 @@ function Formular({ bestehend, start, entwurfGeladen, onVerwerfen }: FormProps) 
             vorschlag={vorschlag}
             leitstelle={f.leitstelle}
             onLeitstelle={(leitstelle) => set({ leitstelle })}
-            diagnosen={diagnosen}
-            diagnoseVorOrt={f.diagnose[0]}
+            meldebilder={meldebilder}
+            vergleich={fachVergleich}
+            stichwort={typ ? stichwortText(typ, katalogName(daten, f.kategorie[0])) : ''}
           />
         </Aufklappen>
       )}

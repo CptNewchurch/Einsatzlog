@@ -27,7 +27,7 @@ const BEFUNDE: Record<string, { befunde: string[]; verdacht: string[] }> = {
   },
   Chirurgisch: {
     befunde: ['Sturz', 'Sturz', 'Extremitätenverletzung', 'Wunde / Blutung', 'Rückenschmerzen', 'Schädel-Hirn-Trauma'],
-    verdacht: ['Sturz', 'Extremitätenverletzung', 'Wunde / Blutung'],
+    verdacht: ['Sturz', 'Fahrradsturz', 'Verletzung / Blutung'],
   },
   Neurologisch: {
     befunde: ['Schlaganfall / TIA', 'Krampfanfall', 'Schwindel', 'Kopfschmerzen'],
@@ -195,7 +195,7 @@ export async function ladeDemodaten(): Promise<void> {
           if (tod) befund = 'Reanimation';
           e.diagnoseId = diag(befund);
         }
-        if (leitstelle) e.leitstelleDiagnoseId = diag(leitstelle);
+        if (leitstelle) e.leitstelleDiagnoseId = id('meldebild', leitstelle);
         // Die Alarmierung bewertet er nicht immer; wenn, dann meist so, wie es der Vorschlag nahelegt.
         const vorschlag = bewertungVorschlag(e);
         if (ausgang !== 'fehleinsatz' && r() > 0.5) e.alarmBewertung = vorschlag && r() > 0.2 ? vorschlag.bewertung : 'passend';
