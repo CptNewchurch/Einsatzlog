@@ -1,3 +1,4 @@
+import { funktionsZeiten } from '../domain/funktion';
 import { useMemo, useState } from 'react';
 import {
   berechneAlarmstufen,
@@ -5,6 +6,7 @@ import {
   berechneMassnahmen,
   berechneStatistik,
   verfuegbareJahre,
+  dienstPasst,
   waehleEinsaetze,
   type FwMassnahmenGruppe,
   type MassnahmenZeile,
@@ -180,6 +182,31 @@ export function Statistik() {
     [dienste, uebungen, filter, katalogMap],
   );
   const gewaehlt = useMemo(() => waehleEinsaetze(dienste, einsaetze, filter), [dienste, einsaetze, filter]);
+  const funktionen = useMemo(() => {
+    const liste = dienste.filter((d) => (jahr == null || new Date(d.beginn).getFullYear() === jahr) && dienstPasst(d, filter));
+    return (
+      [
+        { feld: 'fahrzeugId', titel: 'Dienstzeit nach Fahrzeug', kopf: 'Fahrzeug' },
+        { feld: 'rolleId', titel: 'Dienstzeit nach Rolle', kopf: 'Rolle' },
+        { feld: 'wacheId', titel: 'Dienstzeit nach Wache', kopf: 'Wache / Standort' },
+      ] as const
+    )
+      .map((x) => {
+        const alle = funktionsZeiten(liste, x.feld);
+        return {
+          ...x,
+          gesamtMin: alle.reduce((a, b) => a + b.minuten, 0),
+          // Bei Auswahl eines Bereichs entfallen Fahrzeuge und Rollen des anderen.
+          zeilen: alle
+            .filter((zeile) => {
+              const b = zeile.id != null ? katalogMap.get(zeile.id)?.bereich : undefined;
+              return bereich === 'alle' || !b || b === bereich;
+            })
+            .map((zeile) => ({ ...zeile, name: zeile.id == null ? 'Ohne Angabe' : (katalogMap.get(zeile.id)?.name ?? '?') })),
+        };
+      })
+      .filter((x) => x.zeilen.some((zeile) => zeile.id != null));
+  }, [dienste, jahr, filter, bereich, katalogMap]);
   const massn = useMemo(() => berechneMassnahmen(gewaehlt, katalogMap), [gewaehlt, katalogMap]);
   const fwMassn = useMemo(() => berechneFwMassnahmen(gewaehlt, katalogMap), [gewaehlt, katalogMap]);
   const triage = useMemo(() => berechneTriage(gewaehlt, katalogMap), [gewaehlt, katalogMap]);
@@ -386,6 +413,36 @@ export function Statistik() {
             <Meldung art="info">
               {z.ueberlappungen} {z.ueberlappungen === 1 ? 'Einsatz überschneidet' : 'Einsätze überschneiden'} sich mit dem nächsten. Die Einsatzzeit wird dann doppelt gezählt.
             </Meldung>
+          )}
+
+          {funktionen.length > 0 && (
+            <Abschnitt titel="Funktionen im Dienst">
+              {funktionen.map((x) => (
+                <ChartKarte
+                  key={x.feld}
+                  titel={x.titel}
+                  untertitel={`Anteil an ${fmtStunden(x.gesamtMin)} Dienstzeit`}
+                  tabelle={{
+                    kopf: [x.kopf, 'Dienstzeit', 'Anteil', 'Dienste'],
+                    zeilen: x.zeilen.map((zeile) => [zeile.name, fmtDauer(zeile.minuten), prozent(zeile.minuten, x.gesamtMin), zeile.dienste]),
+                  }}
+                >
+                  <Balken
+                    zeilen={x.zeilen.map((zeile) => ({
+                      label: zeile.name,
+                      wert: zeile.minuten,
+                      text: fmtStunden(zeile.minuten),
+                      ton: 'neutral' as const,
+                      zusatz: `(${prozent(zeile.minuten, x.gesamtMin)})`,
+                    }))}
+                  />
+                </ChartKarte>
+              ))}
+              <p className="hinweis">
+                Funktionswechsel sind berücksichtigt. Ein Dienst mit Wechsel zählt bei jeder Funktion als Dienst.
+                {dienstart === 'alle' && hatUebungsdienst ? ' Reine Übungsdienste sind nicht enthalten.' : ''}
+              </p>
+            </Abschnitt>
           )}
 
           <Abschnitt titel="Über- und Minusstunden">

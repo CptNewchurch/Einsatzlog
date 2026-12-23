@@ -50,13 +50,14 @@ export function DienstDetail({ id }: { id: number }) {
 
   const abschnitte = funktionsAbschnitte(dienst);
   const gewechselt = abschnitte.length > 1;
+  const wacheGewechselt = abschnitte.some((a) => a.wacheId !== dienst.wacheId);
   const angaben: [string, string][] = [
-    [uebungsdienst ? 'Ort / Organisation' : dienst.zusatzdienst ? 'Stadt / Organisation' : 'Wache', katalogName(daten, dienst.wacheId)],
-    // Mit Funktionswechsel steht je Abschnitt eine Zeile mit Zeitraum, Fahrzeug und Rolle.
+    [uebungsdienst ? 'Ort / Organisation' : dienst.zusatzdienst ? 'Stadt / Organisation' : 'Wache', wacheGewechselt ? '' : katalogName(daten, dienst.wacheId)],
+    // Mit Funktionswechsel steht je Abschnitt eine Zeile mit Zeitraum, Fahrzeug und Rolle, bei Wachenwechsel auch der Wache.
     ...(gewechselt
       ? abschnitte.map((a): [string, string] => [
           `${fmtZeit(a.von)}–${fmtZeit(a.bis)}`,
-          [katalogName(daten, a.fahrzeugId), katalogName(daten, a.rolleId)].filter(Boolean).join(' · ') || 'Ohne Angabe',
+          [wacheGewechselt ? katalogName(daten, a.wacheId) : '', katalogName(daten, a.fahrzeugId), katalogName(daten, a.rolleId)].filter(Boolean).join(' · ') || 'Ohne Angabe',
         ])
       : ([
           ['Fahrzeug', katalogName(daten, dienst.fahrzeugId)],

@@ -137,6 +137,18 @@ describe('CSV', () => {
     expect(kopf.slice(-4)).toEqual(['Übungen', 'Übung (min)', 'Notiz', 'Funktionswechsel']);
   });
 
+  it('Einsätze nennen die Wache, die zur Alarmierung galt', () => {
+    const kat = new Map(katalog).set(93, { id: 93, typ: 'wache', name: 'Wache Süd', aktiv: true });
+    const d: Dienst = { ...dienst, funktionswechsel: [{ ab: T('2026-11-14', 8, 30), wacheId: 93 }] };
+    const wache = (x: Dienst) => {
+      const z = erzeugeEinsaetzeCsv([x], [einsatz], kat).trim().split('\r\n');
+      return z[1].split(';')[z[0].split(';').indexOf('Wache / Standort')];
+    };
+    expect(wache(d)).toBe('Wache Süd');
+    expect(wache(dienst)).toBe(katalog.get(2)!.name);
+    expect(erzeugeDiensteCsv([d], [], kat, true).trim().endsWith(';ab 08:30 Wache Süd')).toBe(true);
+  });
+
   it('nennt Funktionswechsel mit Uhrzeit, Fahrzeug und Rolle', () => {
     const kat = new Map(katalog).set(91, { id: 91, typ: 'fahrzeug', name: 'HLF', aktiv: true }).set(92, { id: 92, typ: 'rolle', name: 'Angriffstrupp', aktiv: true });
     const d: Dienst = { ...dienst, funktionswechsel: [{ ab: T('2026-11-14', 19, 30), fahrzeugId: 91, rolleId: 92 }] };

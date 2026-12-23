@@ -98,7 +98,7 @@ export function pruefeBackup(roh: unknown): BackupDatei {
       (d.funktionswechsel == null ||
         (Array.isArray(d.funktionswechsel) &&
           d.funktionswechsel.every(
-            (w) => istObjekt(w) && istZahl(w.ab) && (w.fahrzeugId == null || istZahl(w.fahrzeugId)) && (w.rolleId == null || istZahl(w.rolleId)),
+            (w) => istObjekt(w) && istZahl(w.ab) && (w.wacheId == null || istZahl(w.wacheId)) && (w.fahrzeugId == null || istZahl(w.fahrzeugId)) && (w.rolleId == null || istZahl(w.rolleId)),
           )));
     if (!gueltig) throw new BackupFehler(`Dienst Nr. ${i + 1} in der Sicherung ist ungültig.`);
     const dienst = d as unknown as Dienst;

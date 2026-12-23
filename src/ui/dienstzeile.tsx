@@ -1,3 +1,4 @@
+import { funktionsAbschnitte } from '../domain/funktion';
 import { dienstSaldo } from '../domain/zeiten';
 import { fmtDauer, fmtSaldo, fmtZeit, minutenZwischen } from '../domain/time';
 import { bereichVon, hatPlan, type Dienst } from '../domain/types';
@@ -12,7 +13,7 @@ export function DienstZeile({ dienst }: { dienst: Dienst }) {
   const fw = einsaetze.length - rd;
   const uebungen = d.uebungenNachDienst.get(dienst.id!) ?? [];
   const saldo = hatPlan(dienst) ? dienstSaldo(dienst).saldoMin : 0;
-  const ort = katalogName(d, dienst.wacheId);
+  const ort = [...new Set(funktionsAbschnitte(dienst).map((a) => katalogName(d, a.wacheId)))].filter(Boolean).join(', ');
   const jetzt = Date.now();
 
   return (

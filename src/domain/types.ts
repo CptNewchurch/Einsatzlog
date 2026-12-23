@@ -189,9 +189,11 @@ export const BEWERTUNG_INFO: Record<AlarmBewertung, { kurz: string; lang: string
   niedrig: { kurz: 'Zu niedrig', lang: 'Zu niedrig alarmiert: Der Befund war dringlicher als das Stichwort.' },
 };
 
-/** Wechsel von Fahrzeug oder Rolle im laufenden Dienst. Beide Angaben gelten ab `ab`, auch die unveränderte. */
+/** Wechsel von Wache, Fahrzeug oder Rolle im laufenden Dienst. Alle Angaben gelten ab `ab`, auch die unveränderten. */
 export interface Funktionswechsel {
   ab: number;
+  /** Wache oder Standort, wie beim Dienst selbst. */
+  wacheId?: number;
   fahrzeugId?: number;
   rolleId?: number;
 }
@@ -214,7 +216,7 @@ export interface Dienst {
   ende: number;
   /** Regeldienst: Wache (Liste „wache“). Zusatzdienst: Stadt/Organisation (Liste „standort“). */
   wacheId?: number;
-  /** Fahrzeug und Rolle zu Dienstbeginn. */
+  /** Wache, Fahrzeug und Rolle gelten ab Dienstbeginn, bis zum ersten Funktionswechsel. */
   fahrzeugId?: number;
   rolleId?: number;
   /** Spätere Wechsel, zeitlich sortiert. */

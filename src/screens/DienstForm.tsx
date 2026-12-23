@@ -71,6 +71,7 @@ export function DienstForm({ id, zusatz: zusatzNeu, uebung: uebungNeu, zeitenOff
 interface WechselZeile {
   key: number;
   ab: string;
+  wache: number[];
   fahrzeug: number[];
   rolle: number[];
 }
@@ -152,12 +153,13 @@ function Formular({ bestehend, zusatz, uebungsdienst, regelBeginn, zeitenOffen, 
     const liste = (bestehend?.funktionswechsel ?? []).map((w, key): WechselZeile => ({
       key,
       ab: fmtZeit(w.ab),
+      wache: w.wacheId != null ? [w.wacheId] : [],
       fahrzeug: w.fahrzeugId != null ? [w.fahrzeugId] : [],
       rolle: w.rolleId != null ? [w.rolleId] : [],
     }));
     if (!neuerWechsel || uebungsdienst) return liste;
     const letzter = liste[liste.length - 1] ?? start;
-    return [...liste, { key: liste.length, ab: '', fahrzeug: letzter.fahrzeug, rolle: letzter.rolle }];
+    return [...liste, { key: liste.length, ab: '', wache: letzter.wache, fahrzeug: letzter.fahrzeug, rolle: letzter.rolle }];
   });
   const [einsaetzeAnpassen, setEinsaetzeAnpassen] = useState(true);
   const wechselEnde = useRef<HTMLDivElement>(null);
@@ -230,28 +232,28 @@ function Formular({ bestehend, zusatz, uebungsdienst, regelBeginn, zeitenOffen, 
 
   const wechselPruefung = zeiten
     ? pruefeWechsel(
-        wechsel.map((w) => ({ ab: w.ab, fahrzeugId: w.fahrzeug[0], rolleId: w.rolle[0] })),
-        { beginn: zeiten.beginn, ende: zeiten.ende, fahrzeugId: fahrzeug[0], rolleId: rolle[0] },
+        wechsel.map((w) => ({ ab: w.ab, wacheId: w.wache[0], fahrzeugId: w.fahrzeug[0], rolleId: w.rolle[0] })),
+        { beginn: zeiten.beginn, ende: zeiten.ende, wacheId: wache[0], fahrzeugId: fahrzeug[0], rolleId: rolle[0] },
       )
     : [];
   const wechselOk = wechselPruefung.every((r) => !r.zeitFehler && !r.funktionFehler);
   const funktionswechsel = wechsel
     .flatMap((w, i) => {
       const ab = wechselPruefung[i]?.ab;
-      return ab != null ? [ohneLeere({ ab, fahrzeugId: w.fahrzeug[0], rolleId: w.rolle[0] })] : [];
+      return ab != null ? [ohneLeere({ ab, wacheId: w.wache[0], fahrzeugId: w.fahrzeug[0], rolleId: w.rolle[0] })] : [];
     })
     .sort((a, b) => a.ab - b.ab);
   const angepasst =
     bestehend && zeiten && wechselOk
-      ? angepassteEinsaetze(bestehend, { ...zeiten, fahrzeugId: fahrzeug[0], rolleId: rolle[0], funktionswechsel }, einsaetze)
+      ? angepassteEinsaetze(bestehend, { ...zeiten, wacheId: wache[0], fahrzeugId: fahrzeug[0], rolleId: rolle[0], funktionswechsel }, einsaetze)
       : [];
 
   /* ---- Aktionen ---- */
   const aendereWechsel = (key: number, patch: Partial<WechselZeile>) => setWechsel((l) => l.map((w) => (w.key === key ? { ...w, ...patch } : w)));
   const neuerWechselZeile = () =>
     setWechsel((l) => {
-      const letzter = l[l.length - 1] ?? { fahrzeug, rolle };
-      return [...l, { key: Math.max(-1, ...l.map((w) => w.key)) + 1, ab: '', fahrzeug: letzter.fahrzeug, rolle: letzter.rolle }];
+      const letzter = l[l.length - 1] ?? { wache, fahrzeug, rolle };
+      return [...l, { key: Math.max(-1, ...l.map((w) => w.key)) + 1, ab: '', wache: letzter.wache, fahrzeug: letzter.fahrzeug, rolle: letzter.rolle }];
     });
 
   const jetzt = () => {
@@ -563,7 +565,7 @@ function Formular({ bestehend, zusatz, uebungsdienst, regelBeginn, zeitenOffen, 
 
       {!uebungsdienst && (
         <Abschnitt titel="Funktionswechsel">
-          {wechsel.length === 0 && <p className="hinweis">Hast du im Dienst Fahrzeug oder Rolle gewechselt? Oben steht, womit du begonnen hast.</p>}
+          {wechsel.length === 0 && <p className="hinweis">Hast du im Dienst Wache, Fahrzeug oder Rolle gewechselt? Oben steht, womit du begonnen hast.</p>}
           {wechsel.map((w, i) => {
             const r = wechselPruefung[i];
             const name = wechsel.length > 1 ? `Wechsel ${i + 1}` : 'Wechsel';
@@ -580,6 +582,16 @@ function Formular({ bestehend, zusatz, uebungsdienst, regelBeginn, zeitenOffen, 
                       <Chip klein gestrichelt onClick={() => aendereWechsel(w.key, { ab: fmtZeit(Date.now()) })}>Jetzt</Chip>
                     </ChipReihe>
                   }
+                />
+                <KatalogAuswahl
+                  label={zusatz ? 'Neue Stadt / Organisation' : 'Neue Wache'}
+                  katalogTyp={frei ? 'standort' : 'wache'}
+                  vorschlaege={wachen.vorschlaege}
+                  alle={wachen.alle}
+                  ausgewaehlt={w.wache}
+                  onChange={(ids) => aendereWechsel(w.key, { wache: ids })}
+                  nutzung={wachen.zaehler}
+                  namenAusgewaehlt={wachen.namen}
                 />
                 <KatalogAuswahl
                   label="Neues Fahrzeug"

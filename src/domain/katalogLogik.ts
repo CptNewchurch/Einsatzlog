@@ -10,6 +10,9 @@ export function nameKey(s: string): string {
   return normName(s).toLocaleLowerCase('de-DE');
 }
 
+/** Alle Wachen bzw. Standorte eines Dienstes, auch nach Funktionswechseln, jede einmal. */
+const wachenVon = (d: Dienst) => new Set([d.wacheId, ...(d.funktionswechsel ?? []).map((w) => w.wacheId)]);
+
 /** Wie oft ein Katalogeintrag je Typ verwendet wird (Anzahl der Einsätze, Dienste bzw. Übungen; Maßnahmen und Orte zählen auch in Übungen). */
 export function nutzung(
   typ: KatalogTyp,
@@ -48,10 +51,10 @@ export function nutzung(
       einsaetze.forEach((e) => plus(e.rolleId));
       break;
     case 'wache':
-      dienste.forEach((d) => hatPlan(d) && plus(d.wacheId));
+      dienste.forEach((d) => hatPlan(d) && wachenVon(d).forEach(plus));
       break;
     case 'standort':
-      dienste.forEach((d) => !hatPlan(d) && plus(d.wacheId));
+      dienste.forEach((d) => !hatPlan(d) && wachenVon(d).forEach(plus));
       uebungen.forEach((u) => plus(u.ortId));
       break;
     case 'uebungsart':

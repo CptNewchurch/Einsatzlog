@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { angepassteEinsaetze, funktionsAbschnitte, funktionZu, pruefeWechsel, uebernimmFunktion } from '../src/domain/funktion';
+import { angepassteEinsaetze, funktionsAbschnitte, funktionZu, funktionsZeiten, pruefeWechsel, uebernimmFunktion } from '../src/domain/funktion';
 import { nutzung } from '../src/domain/katalogLogik';
 import { zeitpunkt } from '../src/domain/time';
 import type { Dienst, Einsatz } from '../src/domain/types';
@@ -52,6 +52,30 @@ describe('Funktionswechsel', () => {
     expect(pruefeWechsel([f('19:30')], ohne)[0].funktionFehler).toMatch(/Wähle/);
     expect(pruefeWechsel([f('19:30', 3, 4), f('19:30', 1, 2)], ohne)[1].zeitFehler).toMatch(/schon einen Wechsel/);
     expect(pruefeWechsel([f('20:00', 3, 4)], { ...ohne, ende: T(14, 19, 30) })[0].zeitFehler).toMatch(/zwischen/);
+  });
+
+  it('ein reiner Wachenwechsel ist gültig, ändert keine Einsätze und gilt in den Listen als verwendet', () => {
+    const start = { ...ohne, wacheId: 50 };
+    expect(pruefeWechsel([{ ab: '19:30', wacheId: 51, fahrzeugId: 1, rolleId: 2 }], start)).toEqual([{ ab: T(14, 19, 30) }]);
+    const d: Dienst = { ...start, funktionswechsel: [{ ab: T(14, 19, 30), wacheId: 51, fahrzeugId: 1, rolleId: 2 }] };
+    expect(angepassteEinsaetze(start, d, [einsatz(1, T(14, 20))])).toEqual([]);
+    expect(funktionZu(d, T(14, 20)).wacheId).toBe(51);
+    expect(nutzung('wache', [d], [])).toEqual(new Map([[50, 1], [51, 1]]));
+    expect(nutzung('standort', [{ ...d, zusatzdienst: true }], [])).toEqual(new Map([[50, 1], [51, 1]]));
+  });
+
+  it('summiert die Dienstzeit je Funktion; die Summe ist die ganze Dienstzeit', () => {
+    const leer: Dienst = { ...ohne, id: 2, fahrzeugId: undefined, rolleId: undefined };
+    const uebung: Dienst = { ...ohne, id: 3, uebungsdienst: true };
+    // Fahrzeug 1: 12 h + 6,5 h im Dienst mit Wechsel, 24 h im Dienst ohne; Fahrzeug 3: 5,5 h.
+    expect(funktionsZeiten([ohne, mit, leer, uebung], 'fahrzeugId')).toEqual([
+      { id: 1, minuten: 42.5 * 60, dienste: 2 },
+      { id: 3, minuten: 5.5 * 60, dienste: 1 },
+      { id: null, minuten: 24 * 60, dienste: 1 },
+    ]);
+    const rollen = funktionsZeiten([ohne, mit, leer], 'rolleId');
+    expect(rollen.reduce((a, b) => a + b.minuten, 0)).toBe(72 * 60);
+    expect(funktionsZeiten([], 'wacheId')).toEqual([]);
   });
 
   it('Fahrzeug und Rolle aus einem Wechsel gelten in den Listen als verwendet, je Dienst einmal', () => {

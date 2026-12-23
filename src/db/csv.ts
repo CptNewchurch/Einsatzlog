@@ -1,4 +1,4 @@
-import { funktionsAbschnitte } from '../domain/funktion';
+import { funktionsAbschnitte, funktionZu } from '../domain/funktion';
 import { ausgangName, ergebnisHinweis } from '../domain/ausgangMigration';
 import { stufeVon } from '../domain/alarmstufe';
 import { berechneDienstZeiten, dienstSaldo } from '../domain/zeiten';
@@ -71,7 +71,7 @@ export function erzeugeEinsaetzeCsv(
         stufeVon(e, katalog.get(e.kategorieId)?.name).stufe ?? '',
         d ? fmtDatum(d.beginn) : '',
         d ? DIENSTART_NAME[dienstartVon(d)] : '',
-        d ? name(d.wacheId) : '',
+        d ? name(funktionZu(d, e.alarm).wacheId) : '',
         name(e.fahrzeugId),
         name(e.rolleId),
         e.nachalarmiert ? true : '',
@@ -144,8 +144,12 @@ export function erzeugeDiensteCsv(
         z.uebungMin > 0 ? z.uebungMin : '',
         d.notiz ?? '',
         funktionsAbschnitte(d)
+          .map((a, i, alle) => {
+            // Die Wache steht nur dabei, wenn sie sich geändert hat.
+            const wache = i > 0 && a.wacheId !== alle[i - 1].wacheId ? name(a.wacheId) : '';
+            return `ab ${fmtZeit(a.von)} ${[wache, name(a.fahrzeugId), name(a.rolleId)].filter(Boolean).join(' / ')}`;
+          })
           .slice(1)
-          .map((a) => `ab ${fmtZeit(a.von)} ${[name(a.fahrzeugId), name(a.rolleId)].filter(Boolean).join(' / ')}`)
           .join(', '),
       ];
     });
@@ -179,7 +183,7 @@ export function erzeugeUebungenCsv(
         name(u.ortId),
         d ? fmtDatum(d.beginn) : '',
         d ? DIENSTART_NAME[dienstartVon(d)] : '',
-        d ? name(d.wacheId) : '',
+        d ? name(funktionZu(d, u.beginn).wacheId) : '',
         u.atemschutz ? true : '',
         u.atemschutz ? (u.atemschutzMin ?? '') : '',
         (u.massnahmen ?? []).map((m) => `${name(m.massnahmeId)} ${m.anzahl}×`).join(', '),
