@@ -134,6 +134,8 @@ export function pruefeBackup(roh: unknown): BackupDatei {
       (e.folgeAusStatus1 != null && typeof e.folgeAusStatus1 !== 'boolean') ||
       // Ergebnis und Hilfeleistung: Ergebnisse aus 1.4 bis 1.6 werden beim Einlesen umgestellt (Version 3).
       (e.ausgang != null && typeof e.ausgang !== 'string') ||
+      // Neu in 1.11.0; ältere Sicherungen haben das Feld nicht.
+      (e.hlfAlarmiert != null && typeof e.hlfAlarmiert !== 'boolean') ||
       // Neu in 1.10.0; ältere Sicherungen haben das Feld nicht.
       (e.abweichungGeprueft != null && typeof e.abweichungGeprueft !== 'string') ||
       (e.hilfeleistungId != null && !istZahl(e.hilfeleistungId)) ||

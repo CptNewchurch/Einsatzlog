@@ -14,6 +14,7 @@ import {
 } from '../domain/stats';
 import { stufeKraefte, stufeText } from '../domain/alarmstufe';
 import { berechneUebungen, berechneUebungsMassnahmen, waehleUebungen, type UebungsMassnahmeZeile } from '../domain/uebungen';
+import { berechneReanimationen, fwBesatzung } from '../domain/reanimation';
 import { berechneTriage } from '../domain/triageStats';
 import { stichwortText, TYP_INFO } from '../domain/stichwort';
 import { fmtDauer, fmtSaldo, fmtStunden, fmtZahl } from '../domain/time';
@@ -182,6 +183,11 @@ export function Statistik() {
     [dienste, uebungen, filter, katalogMap],
   );
   const gewaehlt = useMemo(() => waehleEinsaetze(dienste, einsaetze, filter), [dienste, einsaetze, filter]);
+  const rea = useMemo(() => berechneReanimationen(gewaehlt, katalogMap), [gewaehlt, katalogMap]);
+  const alsBesatzung = useMemo(
+    () => waehleEinsaetze(dienste, einsaetze, { ...filter, bereich: 'RD' }).filter((e) => fwBesatzung(e, katalogMap)).length,
+    [dienste, einsaetze, filter, katalogMap],
+  );
   const funktionen = useMemo(() => {
     const liste = dienste.filter((d) => (jahr == null || new Date(d.beginn).getFullYear() === jahr) && dienstPasst(d, filter));
     return (
@@ -377,6 +383,23 @@ export function Statistik() {
                 </ChartKarte>
               )}
 
+              {rea.gesamt > 0 && (
+                <Abschnitt titel="Reanimationen">
+                  <KpiRaster>
+                    <Kpi wert={fmtZahl(rea.gesamt)} label="Alarmiert" ton="rd" zusatz={`${prozent(rea.gesamt, s.rd)} der Rettungsdiensteinsätze`} />
+                    <Kpi wert={fmtZahl(rea.bestaetigt)} label="Vor Ort bestätigt" ton="rd" zusatz={rea.beurteilt > 0 ? `${prozent(rea.bestaetigt, rea.beurteilt)} von ${fmtZahl(rea.beurteilt)} mit Befund` : 'noch kein Befund erfasst'} />
+                    <Kpi wert={fmtZahl(rea.mitHlf)} label="Mit HLF" zusatz={`${prozent(rea.mitHlf, rea.gesamt)} der Alarme`} />
+                  </KpiRaster>
+                  <ChartKarte titel="Nach Stichwort" tabelle={{ kopf: ['Stichwort', 'Anzahl'], zeilen: rea.stichworte.map((x) => [x.name, x.n]) }}>
+                    <Balken zeilen={rea.stichworte.map((x) => ({ label: x.name, wert: x.n, ton: 'rd' as const }))} />
+                  </ChartKarte>
+                  <ChartKarte titel="Dein Fahrzeug" tabelle={{ kopf: ['Fahrzeug', 'Anzahl'], zeilen: rea.fahrzeuge.map((x) => [x.name, x.n]) }}>
+                    <Balken zeilen={rea.fahrzeuge.map((x) => ({ label: x.name, wert: x.n, ton: 'rd' as const }))} />
+                  </ChartKarte>
+                  <p className="hinweis">Gezählt werden Alarme mit einem Reanimations-Stichwort. Bestätigt heißt: Verdachtsdiagnose „Reanimation“ oder NACA VI bis VII.</p>
+                </Abschnitt>
+              )}
+
               <TriageAbschnitte t={triage} zeitraum={zeitraum} />
             </>
           )}
@@ -495,6 +518,11 @@ export function Statistik() {
           </Abschnitt>
           )}
 
+          {bereich !== 'RD' && alsBesatzung > 0 && (
+            <Meldung art="info">
+              Dazu {alsBesatzung === 1 ? 'kommt ein Rettungsdiensteinsatz' : `kommen ${fmtZahl(alsBesatzung)} Rettungsdiensteinsätze`}, bei {alsBesatzung === 1 ? 'dem' : 'denen'} du auf einem Feuerwehrfahrzeug warst (z. B. N-Reanimation auf dem HLF). {alsBesatzung === 1 ? 'Er zählt' : 'Sie zählen'} im Rettungsdienst, nicht bei der Feuerwehr.
+            </Meldung>
+          )}
           {bereich !== 'RD' && s.feuerwehr.einsaetze > 0 && (
             <Abschnitt titel="Feuerwehr">
               <KpiRaster>

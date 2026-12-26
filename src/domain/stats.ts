@@ -1,3 +1,4 @@
+import { kraefteText } from './stichwort';
 import {
   bereichVon,
   FW_GRUPPEN,
@@ -264,7 +265,7 @@ export function berechneStatistik(
     } else stichwortZaehler.set(key, { typ: e.typ, kategorieId: e.kategorieId, n: 1, dauern: [dauer] });
 
     if (bereich === 'RD' && e.kraefteRtw != null && e.kraefteNef != null) {
-      const k = `R${e.kraefteRtw}N${e.kraefteNef}`;
+      const k = kraefteText(e.kraefteRtw, e.kraefteNef, e.hlfAlarmiert);
       kraefteZaehler.set(k, (kraefteZaehler.get(k) ?? 0) + 1);
     }
 

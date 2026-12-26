@@ -52,7 +52,7 @@ export function erzeugeEinsaetzeCsv(
     'Nachalarmiert', 'Nachforderungen', 'Ergebnis', 'NACA', 'NACA-Gruppe', 'Verdachtsdiagnose', 'Laut Leitstelle',
     'Bewertung Alarmierung', 'Altersgruppe', 'Notarzt vor Ort',
     'Maßnahmen', 'Atemschutz', 'Atemschutz (min)', 'Ort', 'Tags', 'Notiz', 'Danach aus Status 1 alarmiert', 'Hilfeleistung (Stichwort)', 'Ergebnis prüfen',
-    'Befund zur Alarmierung', 'Abweichung prüfen',
+    'Befund zur Alarmierung', 'Abweichung prüfen', 'HLF mitalarmiert',
   ];
   const zeilen = [...einsaetze]
     .sort((a, b) => a.alarm - b.alarm)
@@ -100,6 +100,7 @@ export function erzeugeEinsaetzeCsv(
         ergebnisHinweis(e) ? true : '',
         { passt: 'passt', abweichung: 'weicht ab', offen: '' }[vergleicheFach(e, katalog)?.status ?? 'offen'],
         abweichungZuPruefen(e, katalog) ? true : '',
+        e.hlfAlarmiert ? true : '',
       ];
     });
   return csvText(kopf, zeilen);

@@ -60,6 +60,7 @@ export async function ladeDemodaten(): Promise<void> {
   const r = zufall(7);
   const wahl = <T,>(liste: readonly T[]): T => liste[Math.floor(r() * liste.length)];
 
+  let einsaetzeRea = 0;
   const jetzt = Date.now();
   const heute = tag(jetzt, 0);
   const wache1 = id('wache', 'FRW 1 (Paffrather Straße)')!;
@@ -166,6 +167,12 @@ export async function ladeDemodaten(): Promise<void> {
         fahrzeugId: rdTyp ? (typ === 'N' && r() > 0.5 ? nef : rtw) : r() > 0.5 ? lf : hlf,
         rolleId: rdTyp ? tf : r() > 0.5 ? at : gf,
       };
+      // Manche Notarzteinsätze sind Reanimationen; dort fährt das HLF mit.
+      if (typ === 'N' && fach === 'Internistisch' && einsaetzeRea++ % 3 === 0) {
+        e.kategorieId = kat(einsaetzeRea % 2 ? 'Reanimation' : 'Telefonreanimation');
+        e.hlfAlarmiert = true;
+        if (einsaetzeRea % 4 === 0) e.fahrzeugId = hlf;
+      }
       if (rdTyp) {
         e.kraefteRtw = 1;
         e.kraefteNef = typ === 'N' ? 1 : 0;

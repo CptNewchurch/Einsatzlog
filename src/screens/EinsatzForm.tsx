@@ -2,6 +2,7 @@ import { funktionZu, uebernimmFunktion } from '../domain/funktion';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loescheEinsatz, speichereEinsatz, verlaengereDienst } from '../db/speichern';
 import { aaoStufe, ALARMSTUFEN, istAlarmstufe, stufeKraefte, stufeText } from '../domain/alarmstufe';
+import { fwBesatzung, hlfNachRegel } from '../domain/reanimation';
 import { abweichungZuPruefen, pruefSchluessel, vergleicheFach } from '../domain/fachgruppe';
 import { kategorieNutzungFuerTyp, sortiereNachNutzung } from '../domain/katalogLogik';
 import { kraefteText, standardKraefte, stichwortText } from '../domain/stichwort';
@@ -59,6 +60,8 @@ interface FormState {
   alarmstufe: number | null;
   rtw: number;
   nef: number;
+  /** HLF mitalarmiert; `null`, solange die Regel zum Stichwort gilt. */
+  hlf: boolean | null;
   alarm: string;
   status1: string;
   status2: string;
@@ -102,6 +105,7 @@ function neuerEntwurf(dienst: Dienst): FormState {
     alarmstufe: null,
     rtw: 1,
     nef: 0,
+    hlf: null,
     alarm: '',
     status1: '',
     status2: '',
@@ -151,6 +155,7 @@ function ausEinsatz(e: Einsatz): FormState {
     alarmstufe: istAlarmstufe(e.alarmstufe) ? e.alarmstufe : null,
     rtw: e.kraefteRtw ?? 1,
     nef: e.kraefteNef ?? 0,
+    hlf: !!e.hlfAlarmiert,
     alarm: fmtZeit(e.alarm),
     status1: fmtZeit(e.status1),
     status2: e.status2 != null ? fmtZeit(e.status2) : '',
@@ -376,8 +381,6 @@ function Formular({ bestehend, start, entwurfGeladen, onVerwerfen }: FormProps) 
       kategorieZaehler,
     );
   }, [typ, kategorien.alle, kategorieZaehler]);
-  const fahrzeuge = useKatalogListe('fahrzeug', { bereich: bereich ?? undefined });
-  const rollen = useKatalogListe('rolle', { bereich: bereich ?? undefined });
   const ressourcen = useKatalogListe('ressource');
   const tags = useKatalogListe('tag');
   const diagnosen = useKatalogListe('diagnose');
@@ -434,7 +437,15 @@ function Formular({ bestehend, start, entwurfGeladen, onVerwerfen }: FormProps) 
   /* ---- Alarmstufe (Feuerwehr): Vorgabe der AAO, solange nichts anderes gewählt ist ---- */
   const kategorieName = typ && f.kategorie[0] != null ? katalogName(daten, f.kategorie[0]) : undefined;
   const aaoVorgabe = typ && bereich === 'FW' && kategorieName ? aaoStufe(typ, kategorieName, f.mig) : undefined;
+  /* ---- HLF beim Rettungsdienst: an bei Reanimations-Stichworten oder wenn du selbst auf dem HLF sitzt ---- */
+  const hlfRegel = !!typ && hlfNachRegel(typ, kategorieName, hatPlan(dienst));
+  const besatzung = typ ? fwBesatzung({ typ, fahrzeugId: f.fahrzeug[0] }, daten.katalogMap) : null;
+  const hlf = bereich === 'RD' && (f.hlf ?? (hlfRegel || (besatzung != null && /hlf/i.test(besatzung))));
   const stufe = bereich === 'FW' ? (f.alarmstufe ?? aaoVorgabe) : undefined;
+  // Fährt ein HLF mit, stehen auch die Fahrzeuge und Rollen der Feuerwehr zur Wahl.
+  const listenBereich = hlf ? undefined : (bereich ?? undefined);
+  const fahrzeuge = useKatalogListe('fahrzeug', { bereich: listenBereich });
+  const rollen = useKatalogListe('rolle', { bereich: listenBereich });
 
   /* ---- Aktionen ---- */
   const waehleTyp = (t: Typ) => {
@@ -454,6 +465,7 @@ function Formular({ bestehend, start, entwurfGeladen, onVerwerfen }: FormProps) 
       alarmstufe: null,
       rtw: k?.rtw ?? 1,
       nef: k?.nef ?? 0,
+      hlf: null,
       // Zwischen Rettungsdienst und Feuerwehr passen nur Fehleinsätze zu beiden.
       ausgang: wechselt && f.ausgang !== 'fehleinsatz' ? null : f.ausgang,
       ausgangAlt: wechselt ? null : f.ausgangAlt,
@@ -521,6 +533,8 @@ function Formular({ bestehend, start, entwurfGeladen, onVerwerfen }: FormProps) 
       mig: typ === 'F' && f.mig ? true : undefined,
       kraefteRtw: rd ? f.rtw : undefined,
       kraefteNef: rd ? f.nef : undefined,
+      // Ein bewusst abgeschaltetes HLF bleibt als Nein gespeichert.
+      hlfAlarmiert: rd && (hlf || hlfRegel) ? hlf : undefined,
       alarm: alarmAuf,
       status1: status1Ms,
       status2: status2Ms ?? undefined,
@@ -651,7 +665,7 @@ function Formular({ bestehend, start, entwurfGeladen, onVerwerfen }: FormProps) 
             vorschlaege={kategorieVorschlaege}
             alle={kategorieVorschlaege}
             ausgewaehlt={f.kategorie}
-            onChange={(ids) => set({ kategorie: ids, alarmstufe: ids[0] === f.kategorie[0] ? f.alarmstufe : null })}
+            onChange={(ids) => set({ kategorie: ids, alarmstufe: ids[0] === f.kategorie[0] ? f.alarmstufe : null, hlf: ids[0] === f.kategorie[0] ? f.hlf : null })}
             neuExtra={{ typen: [typ] }}
             ton={bereich === 'RD' ? 'rd' : 'fw'}
             fehler={versucht ? fehler.kategorie : undefined}
@@ -690,10 +704,24 @@ function Formular({ bestehend, start, entwurfGeladen, onVerwerfen }: FormProps) 
             </div>
           </Feld>
         )}
+        {bereich === 'RD' && (
+          <Toggle
+            an={hlf}
+            onChange={(an) => set({ hlf: an })}
+            label="HLF mitalarmiert"
+            hinweis={
+              besatzung
+                ? `Du warst auf dem ${besatzung}. Der Einsatz zählt im Rettungsdienst, mit der Marke „als ${besatzung}-Besatzung“.`
+                : hlfRegel
+                  ? 'Bei Reanimations-Stichworten fährt das nächste HLF mit. Warst du selbst darauf, wähle es unten als Fahrzeug.'
+                  : undefined
+            }
+          />
+        )}
         {vorschau && (
           <p className="vorschau" aria-live="polite">
             Stichwort <strong className="zahl">{vorschau}</strong>
-            {bereich === 'RD' && <span className="vorschau__kraefte zahl">{kraefteText(f.rtw, f.nef)}</span>}
+            {bereich === 'RD' && <span className="vorschau__kraefte zahl">{kraefteText(f.rtw, f.nef, hlf)}</span>}
             {stufe != null && <span className="vorschau__kraefte zahl">{stufeText(stufe)}</span>}
           </p>
         )}
@@ -873,7 +901,7 @@ function Formular({ bestehend, start, entwurfGeladen, onVerwerfen }: FormProps) 
           onChange={(ids) => set({ fahrzeug: ids })}
           nutzung={fahrzeuge.zaehler}
           namenAusgewaehlt={fahrzeuge.namen}
-          neuExtra={bereich ? { bereich } : undefined}
+          neuExtra={bereich && !hlf ? { bereich } : undefined}
         />
         <KatalogAuswahl
           label="Rolle"

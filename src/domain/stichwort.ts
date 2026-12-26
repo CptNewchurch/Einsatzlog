@@ -22,9 +22,9 @@ export const BEREICH_NAME: Record<Bereich, string> = {
   FW: 'Feuerwehr',
 };
 
-/** Initial alarmierter Kräfteansatz, z. B. R1N0 oder R1N1. */
-export function kraefteText(rtw: number, nef: number): string {
-  return `R${rtw}N${nef}`;
+/** Initial alarmierter Kräfteansatz, z. B. R1N0, R1N1 oder „R1N1 + HLF“. */
+export function kraefteText(rtw: number, nef: number, hlf?: boolean): string {
+  return `R${rtw}N${nef}${hlf ? ' + HLF' : ''}`;
 }
 
 /** Vorbelegung des Kräfteansatzes je Typ; Feuerwehr-Typen haben keinen. */

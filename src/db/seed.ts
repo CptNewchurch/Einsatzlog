@@ -1,3 +1,5 @@
+import { hlfNachRegel } from '../domain/reanimation';
+import { hatPlan } from '../domain/types';
 import { db } from './db';
 import { nameKey } from '../domain/katalogLogik';
 import type { Bereich, FwGruppe, KatalogEintrag, MassnahmeArt, Typ } from '../domain/types';
@@ -6,6 +8,8 @@ import type { Bereich, FwGruppe, KatalogEintrag, MassnahmeArt, Typ } from '../do
 // Die Maßnahmen und Medikamente entsprechen den SAA im Gemeinsamen Kompendium Rettungsdienst 2026.
 
 /** Fachrichtungen im Rettungsdienst (Stichworte R und N). */
+/** Notarzt-Stichworte, bei denen das nächstgelegene HLF mitfährt. */
+const KATEGORIEN_REANIMATION = ['Reanimation', 'Telefonreanimation'];
 const KATEGORIEN_RD = ['Chirurgisch', 'Internistisch', 'Neurologisch'];
 
 /**
@@ -306,8 +310,9 @@ const HILFELEISTUNGEN = ['Tragehilfe', 'Aufstehhilfe', 'Türöffnung', 'Sturz oh
  *  4 = Feuerwehr-Stichworte nach der AAO; sie lösen die vorläufigen Vorschläge ab
  *  5 = Stichwörter für die „Sonstige Hilfeleistung“ im Rettungsdienst
  *  6 = Meldebilder („Laut Leitstelle“) als eigene Liste, getrennt von den Verdachtsdiagnosen
+ *  7 = Stichworte N-Reanimation und N-Telefonreanimation, bei denen das HLF mitfährt
  */
-export const SEED_VERSION = 6;
+export const SEED_VERSION = 7;
 
 type Neu = Omit<KatalogEintrag, 'id'>;
 
@@ -337,7 +342,8 @@ export function seedEintraege(ab = 0): Neu[] {
   const v4: Neu[] = KATEGORIEN_FW.map((k): Neu => ({ typ: 'kategorie', name: k.name, aktiv: true, typen: [...k.typen] }));
   const v5: Neu[] = HILFELEISTUNGEN.map((name): Neu => ({ typ: 'hilfeleistung', name, aktiv: true }));
   const v6: Neu[] = MELDEBILDER.map((name): Neu => ({ typ: 'meldebild', name, aktiv: true }));
-  return [...(ab < 1 ? v1 : []), ...(ab < 2 ? v2 : []), ...(ab < 3 ? v3 : []), ...(ab < 4 ? v4 : []), ...(ab < 5 ? v5 : []), ...(ab < 6 ? v6 : [])];
+  const v7: Neu[] = KATEGORIEN_REANIMATION.map((name): Neu => ({ typ: 'kategorie', name, aktiv: true, typen: ['N'] }));
+  return [...(ab < 1 ? v1 : []), ...(ab < 2 ? v2 : []), ...(ab < 3 ? v3 : []), ...(ab < 4 ? v4 : []), ...(ab < 5 ? v5 : []), ...(ab < 6 ? v6 : []), ...(ab < 7 ? v7 : [])];
 }
 
 /**
@@ -407,9 +413,29 @@ async function trenneMeldebilder(): Promise<void> {
   }
 }
 
+/**
+ * Trägt bei schon erfassten Reanimations-Alarmen (N) das mitalarmierte HLF nach, weil es dort nach der örtlichen
+ * Regel immer mitfährt. Zusatzdienste, etwa in anderen Städten, bleiben unberührt.
+ */
+async function trageHlfNach(): Promise<void> {
+  const kategorien = new Map((await db.katalog.where('typ').equals('kategorie').toArray()).map((k) => [k.id!, k]));
+  // Gab es das Stichwort schon ohne „N“, gilt es jetzt auch dort.
+  for (const k of kategorien.values()) {
+    if (KATEGORIEN_REANIMATION.some((n) => nameKey(n) === nameKey(k.name)) && !(k.typen ?? []).includes('N')) {
+      await db.katalog.update(k.id!, { typen: [...(k.typen ?? []), 'N'] });
+    }
+  }
+  const eigene = new Set((await db.dienste.toArray()).filter(hatPlan).map((d) => d.id!));
+  for (const e of await db.einsaetze.toArray()) {
+    if (e.hlfAlarmiert == null && hlfNachRegel(e.typ, kategorien.get(e.kategorieId)?.name, eigene.has(e.dienstId))) {
+      await db.einsaetze.update(e.id!, { hlfAlarmiert: true });
+    }
+  }
+}
+
 /** Legt fehlende Startlisten an – höchstens einmal je Version, auch bei doppeltem Aufruf. */
 export async function sorgeFuerStartlisten(): Promise<void> {
-  await db.transaction('rw', db.katalog, db.einsaetze, db.meta, async () => {
+  await db.transaction('rw', db.katalog, db.einsaetze, db.dienste, db.meta, async () => {
     const stand = Number((await db.meta.get('seedVersion'))?.value ?? 0);
     if (stand >= SEED_VERSION) return;
     if (stand < 4) await stelleVorlaeufigeStichworteUm();
@@ -419,6 +445,7 @@ export async function sorgeFuerStartlisten(): Promise<void> {
     if (neu.length > 0) await db.katalog.bulkAdd(neu);
     if (stand < 4) await ergaenzeTypenDerAao();
     if (stand < 6) await trenneMeldebilder();
+    if (stand < 7) await trageHlfNach();
     await db.meta.put({ key: 'seedVersion', value: SEED_VERSION });
   });
 }

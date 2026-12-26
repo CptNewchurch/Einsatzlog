@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { bewertungVon } from '../domain/triage';
 import { abweichungZuPruefen, vergleicheFach } from '../domain/fachgruppe';
 import { ausgangName, ergebnisHinweis } from '../domain/ausgangMigration';
+import { fwBesatzung } from '../domain/reanimation';
 import { bereichVon } from '../domain/types';
 import { einsatzTitel, katalogName, useDaten } from '../state/daten';
 import { Chip, ChipReihe, Leer } from '../ui/controls';
@@ -72,6 +73,8 @@ export function Einsaetze() {
         katalogName(daten, e.leitstelleDiagnoseId),
         vergleicheFach(e, daten.katalogMap)?.status === 'abweichung' ? 'befund weicht ab' : undefined,
         abweichungen.has(e.id!) ? 'abweichung prüfen' : undefined,
+        e.hlfAlarmiert ? 'hlf mitalarmiert' : undefined,
+        fwBesatzung(e, daten.katalogMap) ? `als ${fwBesatzung(e, daten.katalogMap)}-besatzung` : undefined,
         // „zu hoch“ und „zu niedrig“ finden die Einsätze mit abweichender Alarmierung.
         { hoch: 'alarm zu hoch', niedrig: 'alarm zu niedrig', passend: undefined }[bewertungVon(e) ?? 'passend'],
       ];

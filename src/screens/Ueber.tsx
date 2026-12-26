@@ -64,6 +64,12 @@ export function Ueber() {
         </p>
       </Abschnitt>
 
+      <Abschnitt titel="Reanimation mit HLF">
+        <p className="text">
+          Bei N-Reanimation und N-Telefonreanimation fährt das nächstgelegene HLF mit. Das alarmierte Stichwort entscheidet, wo der Einsatz zählt: Er zählt einmal, und zwar im Rettungsdienst, auch wenn du auf dem HLF warst. Dann trägt er die Marke „als HLF-Besatzung“.
+        </p>
+      </Abschnitt>
+
       <Abschnitt titel="NACA-Beispiele">
         <p className="text">
           Welches Krankheitsbild zu welchem NACA-Wert gehört, ist nirgends amtlich festgelegt: Der Wert beschreibt den Zustand des Patienten, nicht die Diagnose allein. Die Tabelle beim NACA-Feld („Beispiele“) ist deshalb ein Richtwert. Von den <span className="zahl">{NACA_ANZAHL}</span> Einträgen sind <span className="zahl">{NACA_LIT}</span> mit „Lit.“ gekennzeichnet, sie stehen so in der Fachliteratur (DocCheck Flexikon, Wikipedia). Die übrigen sind aus den Definitionen der Stufen und aus Einstufungen nach Schwere abgeleitet (Notarztindikationskatalog Hessen 2024, Notarztindikationen aus Innsbruck, Schutz und Rettung Zürich). Die Einstufung bleibt deine fachliche Entscheidung.

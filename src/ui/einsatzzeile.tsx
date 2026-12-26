@@ -4,6 +4,7 @@ import { fmtDatumKurz, fmtDauer, fmtZeit, minutenZwischen } from '../domain/time
 import { bewertungVon, NACA_INFO } from '../domain/triage';
 import { ausgangName, ergebnisHinweis } from '../domain/ausgangMigration';
 import { abweichungZuPruefen, vergleicheFach } from '../domain/fachgruppe';
+import { fwBesatzung } from '../domain/reanimation';
 import { bereichVon, type Einsatz } from '../domain/types';
 import { einsatzTitel, katalogName, useDaten } from '../state/daten';
 
@@ -31,6 +32,8 @@ export function EinsatzZeile({ einsatz: e, mitDatum }: Props) {
   else if (bewertung === 'niedrig') marken.push('Alarm zu niedrig');
   if (e.mig) marken.push('MIG');
   if (e.atemschutz) marken.push(e.atemschutzMin ? `Atemschutz ${e.atemschutzMin} min` : 'Atemschutz');
+  const besatzung = fwBesatzung(e, d.katalogMap);
+  if (besatzung) marken.push(`als ${besatzung}-Besatzung`);
   if (e.nachalarmiert) marken.push('nachalarmiert');
   (e.nachforderungen ?? []).forEach((n) => marken.push(`Nachf. ${katalogName(d, n.ressourceId)}`));
   if ((e.massnahmen ?? []).length > 0) marken.push(`${e.massnahmen!.length} Maßn.`);
@@ -41,7 +44,7 @@ export function EinsatzZeile({ einsatz: e, mitDatum }: Props) {
       <div className="einsatzzeile__kopf">
         <span className="einsatzzeile__titel">{einsatzTitel(d, e)}</span>
         {e.kraefteRtw != null && e.kraefteNef != null && (
-          <span className="einsatzzeile__kraefte zahl">{kraefteText(e.kraefteRtw, e.kraefteNef)}</span>
+          <span className="einsatzzeile__kraefte zahl">{kraefteText(e.kraefteRtw, e.kraefteNef, e.hlfAlarmiert)}</span>
         )}
         {stufe != null && <span className="einsatzzeile__kraefte zahl">{stufeText(stufe)}</span>}
       </div>

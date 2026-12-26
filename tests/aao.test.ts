@@ -27,7 +27,7 @@ describe('Stichworte der AAO', () => {
     expect(fuer('H')).toHaveLength(26);
     expect(fuer('ABC')).toHaveLength(10);
     expect(fuer('R')).toHaveLength(3);
-    expect(alle).toHaveLength(3 + 37 + 26 + 10 - 2); // „Bahn“ und „VU“ gelten für zwei Typen
+    expect(alle).toHaveLength(3 + 2 + 37 + 26 + 10 - 2); // 2 = Reanimation und Telefonreanimation (N); „Bahn“ und „VU“ gelten für zwei Typen
     expect(alle.every((k) => k.aktiv)).toBe(true);
     expect((await db.meta.get('seedVersion'))?.value).toBe(SEED_VERSION);
   });
@@ -63,10 +63,10 @@ describe('Stichworte der AAO', () => {
   });
 
   it('bringt ab Stand 3 nur die neuen Stichworte mit', () => {
-    const neu = seedEintraege(3).filter((k) => k.typ === 'kategorie');
+    const neu = seedEintraege(3).filter((k) => k.typ === 'kategorie' && !k.typen?.includes('N'));
     expect(neu.map((k) => k.name)).toEqual(KATEGORIEN_FW.map((k) => k.name));
     expect(seedEintraege(4).every((k) => k.typ === 'hilfeleistung' || k.typ === 'meldebild')).toBe(true);
-    expect(seedEintraege(5).every((k) => k.typ === 'meldebild')).toBe(true);
+    expect(seedEintraege(6).map((k) => [k.typ, k.name, k.typen])).toEqual([['kategorie', 'Reanimation', ['N']], ['kategorie', 'Telefonreanimation', ['N']]]);
     expect(seedEintraege(SEED_VERSION)).toEqual([]);
   });
 });
@@ -130,8 +130,8 @@ describe('Update von Version 1.1.0 auf die AAO', () => {
       expect(k!.typen, soll.name).toEqual(expect.arrayContaining(soll.typen));
       expect(k!.aktiv, soll.name).toBe(true);
     }
-    // „Chirurgisch“, die AAO und als einziger Rest der ausgeblendete Vorschlag „Ölspur“.
-    expect(alle).toHaveLength(1 + KATEGORIEN_FW.length + 1);
+    // „Chirurgisch“, die beiden Reanimations-Stichworte (N), die AAO und als einziger Rest der ausgeblendete Vorschlag „Ölspur“.
+    expect(alle).toHaveLength(1 + 2 + KATEGORIEN_FW.length + 1);
   });
 
   it('lässt benutzte Vorschläge unverändert und Einsätze bei ihrem Stichwort', async () => {

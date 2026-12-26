@@ -313,6 +313,8 @@ export interface Einsatz {
   /** Initial alarmierter Kräfteansatz, nur bei R und N. */
   kraefteRtw?: number;
   kraefteNef?: number;
+  /** Ein HLF wurde mit dem Rettungsdienst alarmiert, z. B. bei N-Reanimation; nur bei R und N. */
+  hlfAlarmiert?: boolean;
   alarm: number;
   /** Status 1: einsatzbereit über Funk (Einsatzende). */
   status1: number;
