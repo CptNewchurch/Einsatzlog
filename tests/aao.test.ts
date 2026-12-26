@@ -65,7 +65,7 @@ describe('Stichworte der AAO', () => {
   it('bringt ab Stand 3 nur die neuen Stichworte mit', () => {
     const neu = seedEintraege(3).filter((k) => k.typ === 'kategorie' && !k.typen?.includes('N'));
     expect(neu.map((k) => k.name)).toEqual(KATEGORIEN_FW.map((k) => k.name));
-    expect(seedEintraege(4).every((k) => k.typ === 'hilfeleistung' || k.typ === 'meldebild')).toBe(true);
+    expect(new Set(seedEintraege(4).map((k) => k.typ))).toEqual(new Set(['hilfeleistung', 'meldebild', 'kategorie']));
     expect(seedEintraege(6).map((k) => [k.typ, k.name, k.typen])).toEqual([['kategorie', 'Reanimation', ['N']], ['kategorie', 'Telefonreanimation', ['N']]]);
     expect(seedEintraege(SEED_VERSION)).toEqual([]);
   });
